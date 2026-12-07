@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Card from "../components/Card";
+import { useAuth } from "../context/AuthContext";
 import { ambilKriteriaRekrutmen, ambilPosisi } from "../utils/masterApi";
 import {
   ambilDetailPelamar,
@@ -159,6 +160,37 @@ function isSamePelamarData(a, b, isEditing = false) {
   }
 
   return true;
+}
+function normalizeText(val = "") {
+  return String(val || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function normalizePhone(val = "") {
+  return String(val || "").replace(/\D/g, "");
+}
+
+function isDuplicatePelamar(candidate, existingItem, editingId = null) {
+  if (!candidate || !existingItem) return false;
+
+  if (editingId != null && Number(existingItem.id) === Number(editingId)) {
+    return false;
+  }
+
+  const sameNama =
+    normalizeText(candidate.nama) === normalizeText(existingItem.nama);
+  const samePosisi =
+    Number(candidate.posisiId) === Number(existingItem.posisiId);
+  const sameUniv =
+    normalizeText(candidate.asalUniversitas) ===
+    normalizeText(existingItem.asalUniversitas);
+  const sameNoTlp =
+    normalizePhone(candidate.noTlp) !== "" &&
+    normalizePhone(candidate.noTlp) === normalizePhone(existingItem.noTlp);
+
+  return sameNama && samePosisi && sameUniv && sameNoTlp;
 }
 export default function Rekrutmen() {
   const [posisiList, setPosisiList] = useState([]);
@@ -346,7 +378,8 @@ export default function Rekrutmen() {
         scoresMap[n.kriteriaId] = String(n.nilai ?? "");
       });
 
-      setEditingId(r.id ?? id);
+      const validId = Number(r.id ?? id);
+      setEditingId(Number.isNaN(validId) ? id : validId);
       setCvFile(null);
       setForm({
         nama: r.nama || "",
@@ -419,7 +452,7 @@ export default function Rekrutmen() {
     };
 
     let isDuplicate = pelamarList.some((item) =>
-      isSamePelamarData(payloadPelamar, item, Boolean(editingId)),
+      isDuplicatePelamar(payloadPelamar, item, editingId),
     );
 
     if (!isDuplicate) {
@@ -432,7 +465,7 @@ export default function Rekrutmen() {
         });
         const candidates = searchRes?.content ?? [];
         isDuplicate = candidates.some((item) =>
-          isSamePelamarData(payloadPelamar, item, Boolean(editingId)),
+          isDuplicatePelamar(payloadPelamar, item, editingId),
         );
       } catch {}
     }
@@ -471,7 +504,6 @@ export default function Rekrutmen() {
             "Untuk menyimpan penilaian, lengkapi kualifikasi, penampilan, dan seluruh kriteria penilaian.",
           ]);
           await fetchListPelamar(editingId ? pageInfo.pageNumber : 1);
-          setSubmitting(false);
           return;
         }
 
@@ -486,6 +518,7 @@ export default function Rekrutmen() {
       }
 
       if (
+        canDecide &&
         targetId &&
         (form.keputusan === "DITERIMA" || form.keputusan === "TIDAK_DITERIMA")
       ) {
@@ -545,7 +578,17 @@ export default function Rekrutmen() {
       setDetailLoadingId(null);
     }
   };
+  const auth = useAuth() || {};
+  const storedSession = JSON.parse(
+    localStorage.getItem("hris_rspr_session") || "{}",
+  );
+  const activeUser = auth.currentUser || storedSession;
+  const normalizedRole = String(activeUser?.role || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 
+  const canDecide = normalizedRole === "kepala_sdm";
   const handleHapus = async (item) => {
     const confirmed = window.confirm(`Hapus data pelamar "${item.nama}"?`);
     if (!confirmed) return;
@@ -792,7 +835,6 @@ export default function Rekrutmen() {
               <h2>Matriks Penilaian</h2>
               <span className="rek-meta-note"> Skor 1-10</span>
             </div>
-
             <div className="rek-matrix-list">
               {kriteriaList.map((kriteria) => {
                 const val = form.scores[kriteria.id] ?? "";
@@ -828,38 +870,39 @@ export default function Rekrutmen() {
                   </div>
                 );
               })}
-            </div>
-
-            <div className="rek-decision-box">
-              <span className="rek-field-label">KEPUTUSAN AKHIR</span>
-              <div className="rek-decision-options">
-                {[
-                  { value: "DITERIMA", label: "Diterima" },
-                  { value: "TIDAK_DITERIMA", label: "Tidak Diterima" },
-                ].map((opsi) => (
-                  <label
-                    key={opsi.value}
-                    className={`rek-radio-card ${
-                      form.keputusan === opsi.value ? "is-selected" : ""
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="keputusan"
-                      value={opsi.value}
-                      checked={form.keputusan === opsi.value}
-                      onChange={() =>
-                        updateField(
-                          "keputusan",
-                          form.keputusan === opsi.value ? "" : opsi.value,
-                        )
-                      }
-                    />
-                    <span>{opsi.label}</span>
-                  </label>
-                ))}
+            </div>{" "}
+            {canDecide && (
+              <div className="rek-decision-box">
+                <span className="rek-field-label">KEPUTUSAN AKHIR</span>
+                <div className="rek-decision-options">
+                  {[
+                    { value: "DITERIMA", label: "Diterima" },
+                    { value: "TIDAK_DITERIMA", label: "Tidak Diterima" },
+                  ].map((opsi) => (
+                    <label
+                      key={opsi.value}
+                      className={`rek-radio-card ${
+                        form.keputusan === opsi.value ? "is-selected" : ""
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="keputusan"
+                        value={opsi.value}
+                        checked={form.keputusan === opsi.value}
+                        onChange={() =>
+                          updateField(
+                            "keputusan",
+                            form.keputusan === opsi.value ? "" : opsi.value,
+                          )
+                        }
+                      />
+                      <span>{opsi.label}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
             <div className="rek-score-summary">
               <div>
                 <span className="rek-summary-label">Total Skor</span>
@@ -879,7 +922,6 @@ export default function Rekrutmen() {
                 </div>
               </div>
             </div>
-
             <button
               type="submit"
               className="rek-submit-btn"
@@ -887,7 +929,6 @@ export default function Rekrutmen() {
             >
               {submitting ? "Menyimpan..." : editingId ? "Perbarui " : "Simpan"}
             </button>
-
             {editingId && (
               <button
                 type="button"
@@ -1170,7 +1211,7 @@ export default function Rekrutmen() {
 
         <div className="rek-table-footer">
           <span>
-            Halaman {pageInfo.pageNumber} dari {pageInfo.totalPages} • Total{" "}
+            Halaman {pageInfo.pageNumber} dari {pageInfo.totalPages} - Total{" "}
             {pageInfo.totalElements} pelamar
           </span>
           <div className="rek-pagination-actions">

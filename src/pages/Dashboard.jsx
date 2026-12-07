@@ -274,7 +274,7 @@ export default function Dashboard() {
       .then((list) => {
         if (controller.signal.aborted) return;
         const items = [...list]
-          .sort((a, b) => (a.sisaHari ?? 0) - (b.sisaHari ?? 0)) // paling mendesak di atas
+          .sort((a, b) => (a.sisaHari ?? 0) - (b.sisaHari ?? 0))
           .map(toAgendaKontrak);
         setAgendas(items);
         setAgendaMonth("30 hari ke depan");

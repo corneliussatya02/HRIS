@@ -45,11 +45,6 @@ export async function ambilKontrakBerakhir(signal) {
   return res.data?.payload ?? res.data;
 }
 
-export async function tambahKaryawanLama(body) {
-  const res = await api.post("/api/karyawan", body);
-  return res.data?.payload ?? res.data;
-}
-
 export async function ubahKaryawan(id, body) {
   const res = await api.put(`/api/karyawan/${id}`, body);
   return res.data?.payload ?? res.data;

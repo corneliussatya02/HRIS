@@ -161,11 +161,8 @@ const Karyawan = () => {
       <div className="karyawan-header">
         <div className="karyawan-header-text">
           <h1>Karyawan Rumah Sakit Panti Rapih</h1>
-          <p>Daftar induk karyawan Rumah Sakit Panti Rapih Yogyakarta</p>
+          <p>Daftar karyawan Rumah Sakit Panti Rapih Yogyakarta</p>
         </div>
-        <button type="button" className="btn-primary">
-          Tambah Karyawan
-        </button>
       </div>
 
       <div className="karyawan-filter-card">
@@ -216,11 +213,10 @@ const Karyawan = () => {
           <div className="table-card-header">
             <div className="table-title-group">
               <h2>Daftar Karyawan</h2>
-              <span className="badge-count">
-                {filteredData.length} Ditampilkan
-              </span>
             </div>
-            <span className="table-hint">PILIH AKSI UNTUK RINCIAN</span>
+            <span className="badge-count">
+              {filteredData.length} Ditampilkan
+            </span>
           </div>
 
           <div className="table-responsive">
@@ -471,7 +467,7 @@ const Karyawan = () => {
                     </span>
                   </div>
                   <button type="button" className="btn-primary">
-                    Edit Data
+                    Edit
                   </button>
                 </div>
               </>
