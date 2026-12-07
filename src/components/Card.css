@@ -1,0 +1,22 @@
+.rspr-card {
+  background-color: #ffffff;
+  border: 1px solid #e6ecf5;
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.rspr-card--compact {
+  padding: 16px 18px;
+}
+
+.rspr-card--clickable {
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.rspr-card--clickable:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 8px rgba(15, 41, 74, 0.04);
+}

@@ -1,0 +1,259 @@
+.vm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.vm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vm-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.vm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #1b2a59;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.vm-btn:hover {
+  border-color: #1b2a59;
+}
+
+.vm-top-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+.vm-panel-card {
+  display: flex;
+  flex-direction: column;
+  padding: 24px 26px;
+}
+
+.vm-section-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #eef2f7;
+  color: #475569;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vm-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: #1e3a5f;
+}
+
+.vm-visi-quote {
+  margin: 0;
+  color: #0f172a;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.65;
+  text-align: justify;
+}
+
+.vm-misi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.vm-misi-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.vm-misi-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.vm-misi-number {
+  flex-shrink: 0;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.vm-misi-body {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.vm-misi-body h2 {
+  margin: 0 0 6px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: justify;
+}
+
+.vm-icare-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vm-icare-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vm-icare-heading {
+  margin: 0;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.vm-icare-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.vm-icare-card {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 16px;
+}
+
+.vm-icare-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.vm-icare-code {
+  flex-shrink: 0;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.vm-icare-title {
+  margin: 0;
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.vm-icare-desc {
+  margin: 0;
+  color: #64748b;
+  font-size: 11.5px;
+  line-height: 1.55;
+  text-align: justify;
+}
+
+.vm-edit-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Disamakan persis dengan box input title I-CARE */
+.vm-edit-input,
+.vm-edit-textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.vm-edit-textarea {
+  min-height: 36px;
+  resize: none;
+}
+
+.vm-edit-input:focus,
+.vm-edit-textarea:focus {
+  outline: none;
+  border-color: #1e3a5f;
+  box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.12);
+}
+
+@media (max-width: 1200px) {
+  .vm-icare-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .vm-top-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vm-icare-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .vm-icare-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vm-panel-card {
+    padding: 20px;
+  }
+}
