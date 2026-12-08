@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { sedangCutiIzin, kontrakBerakhir } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
@@ -57,7 +57,7 @@ function buildDefaultStats(payload = {}) {
   const karyawan = payload.karyawan ?? {};
   const kehadiran = payload.kehadiran ?? {};
   const rekrutmen = payload.rekrutmen ?? {};
-  const kartapCount = karyawan.kartap ?? karyawan.kartap ?? 0;
+  const kartapCount = karyawan.kartap ?? 0;
 
   return [
     {
@@ -152,161 +152,179 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const redirectToLogin = () => {
+  const activeControllerRef = useRef(null);
+
+  const redirectToLogin = useCallback(() => {
     if (typeof logout === "function") logout();
     navigate("/login", { replace: true });
-  };
+  }, [logout, navigate]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const activeToken = getActiveToken(token);
+  const fetchAllDashboardData = useCallback(
+    async ({ silent = false } = {}) => {
+      const activeToken = getActiveToken(token);
+      if (!activeToken) {
+        setLoading(false);
+        setCutiIzinLoading(false);
+        setAgendaLoading(false);
+        return;
+      }
 
-    if (!activeToken) {
-      setLoading(false);
-      return;
-    }
+      if (activeControllerRef.current) {
+        activeControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      activeControllerRef.current = controller;
 
-    async function fetchRingkasan() {
-      setLoading(true);
-      setError("");
+      if (!silent) {
+        setLoading(true);
+        setCutiIzinLoading(true);
+        setAgendaLoading(true);
+        setError("");
+      }
 
-      try {
-        const res = await api.get("/api/dashboard/ringkasan", {
-          signal: controller.signal,
-        });
-        const data = res.data || {};
+      // 1. Ringkasan utama
+      const ringkasanPromise = (async () => {
+        try {
+          const res = await api.get("/api/dashboard/ringkasan", {
+            signal: controller.signal,
+          });
+          const data = res.data || {};
 
-        if (data.status === false) {
-          const errMsg = extractErrorMessage(data, "Gagal memuat.");
-          if (isTokenError(errMsg)) {
+          if (data.status === false) {
+            const errMsg = extractErrorMessage(data, "Gagal memuat.");
+            if (isTokenError(errMsg)) {
+              redirectToLogin();
+              return;
+            }
+            throw new Error(errMsg);
+          }
+
+          const normalized = normalizeDashboardPayload(data);
+          if (!controller.signal.aborted) {
+            setStats(normalized.stats);
+          }
+        } catch (err) {
+          if (err.code === "ERR_CANCELED" || err.name === "CanceledError")
+            return;
+          if (controller.signal.aborted) return;
+
+          const status = err.response?.status;
+          const errMsg = extractErrorMessage(
+            err.response?.data,
+            err.message || "Tidak dapat mengambil data ringkasan.",
+          );
+
+          if (status === 401) {
             redirectToLogin();
             return;
           }
-          throw new Error(errMsg);
+
+          setError(errMsg);
+        } finally {
+          if (!controller.signal.aborted) {
+            setLoading(false);
+          }
         }
+      })();
 
-        const normalized = normalizeDashboardPayload(data);
-        setStats(normalized.stats);
-      } catch (err) {
-        if (err.code === "ERR_CANCELED" || err.name === "CanceledError") return;
+      // 2. Karyawan sedang cuti / izin
+      const cutiIzinPromise = (async () => {
+        try {
+          const result = await sedangCutiIzin(controller.signal);
+          if (controller.signal.aborted) return;
+          const { rows, total } = normalizeCutiIzin(result);
+          setCutiIzinList(rows);
+          setCutiIzinTotal(total);
+          setCanViewCutiIzin(true);
+        } catch (err) {
+          if (err.code === "ERR_CANCELED" || err.name === "CanceledError")
+            return;
+          if (controller.signal.aborted) return;
 
-        const status = err.response?.status;
-        const errMsg = extractErrorMessage(
-          err.response?.data,
-          err.message || "Tidak dapat mengambil data ringkasan.",
-        );
+          const status = err.response?.status;
+          if (status === 403) {
+            setCanViewCutiIzin(false);
+            return;
+          }
+          if (status === 401) return;
 
-        if (status === 401) {
-          redirectToLogin();
-          return;
+          setError(
+            (prev) =>
+              prev ||
+              extractErrorMessage(
+                err.response?.data,
+                err.message || "Gagal memuat data cuti/izin.",
+              ),
+          );
+        } finally {
+          if (!controller.signal.aborted) {
+            setCutiIzinLoading(false);
+          }
         }
+      })();
 
-        setError(errMsg);
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
+      // 3. Kontrak berakhir
+      const agendaPromise = (async () => {
+        try {
+          const list = await kontrakBerakhir(controller.signal);
+          if (controller.signal.aborted) return;
+          const items = [...(Array.isArray(list) ? list : [])]
+            .sort((a, b) => (a.sisaHari ?? 0) - (b.sisaHari ?? 0))
+            .map(toAgendaKontrak);
+          setAgendas(items);
+          setAgendaMonth("30 hari ke depan");
+          setCanViewAgenda(true);
+        } catch (err) {
+          if (err.code === "ERR_CANCELED" || err.name === "CanceledError")
+            return;
+          if (controller.signal.aborted) return;
+
+          if (err.response?.status === 403) {
+            setCanViewAgenda(false);
+            return;
+          }
+          if (err.response?.status === 401) return;
+
+          setError(
+            (prev) =>
+              prev ||
+              extractErrorMessage(
+                err.response?.data,
+                err.message || "Gagal memuat agenda.",
+              ),
+          );
+        } finally {
+          if (!controller.signal.aborted) {
+            setAgendaLoading(false);
+          }
         }
+      })();
+
+      await Promise.allSettled([
+        ringkasanPromise,
+        cutiIzinPromise,
+        agendaPromise,
+      ]);
+    },
+    [token, redirectToLogin],
+  );
+
+  useEffect(() => {
+    fetchAllDashboardData({ silent: false });
+
+    const handleExternalUpdate = () => {
+      fetchAllDashboardData({ silent: true });
+    };
+
+    window.addEventListener("hris:karyawan-updated", handleExternalUpdate);
+
+    return () => {
+      window.removeEventListener("hris:karyawan-updated", handleExternalUpdate);
+      if (activeControllerRef.current) {
+        activeControllerRef.current.abort();
       }
-    }
-
-    fetchRingkasan();
-    return () => controller.abort();
-  }, [token, logout, navigate]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const activeToken = getActiveToken(token);
-
-    if (!activeToken) {
-      setCutiIzinLoading(false);
-      return;
-    }
-
-    setCutiIzinLoading(true);
-
-    sedangCutiIzin(controller.signal)
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        const { rows, total } = normalizeCutiIzin(result);
-        setCutiIzinList(rows);
-        setCutiIzinTotal(total);
-        setCanViewCutiIzin(true);
-      })
-      .catch((err) => {
-        if (err.code === "ERR_CANCELED" || err.name === "CanceledError") return;
-        if (controller.signal.aborted) return;
-
-        const status = err.response?.status;
-        if (status === 403) {
-          setCanViewCutiIzin(false);
-          return;
-        }
-        if (status === 401) return;
-
-        setError(
-          (prev) =>
-            prev ||
-            extractErrorMessage(
-              err.response?.data,
-              err.message || "Gagal memuat data cuti/izin.",
-            ),
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setCutiIzinLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [token]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const activeToken = getActiveToken(token);
-    if (!activeToken) {
-      setAgendaLoading(false);
-      return;
-    }
-
-    setAgendaLoading(true);
-    kontrakBerakhir(controller.signal)
-      .then((list) => {
-        if (controller.signal.aborted) return;
-        const items = [...list]
-          .sort((a, b) => (a.sisaHari ?? 0) - (b.sisaHari ?? 0))
-          .map(toAgendaKontrak);
-        setAgendas(items);
-        setAgendaMonth("30 hari ke depan");
-        setCanViewAgenda(true);
-      })
-      .catch((err) => {
-        if (err.code === "ERR_CANCELED" || err.name === "CanceledError") return;
-        if (controller.signal.aborted) return;
-
-        if (err.response?.status === 403) {
-          setCanViewAgenda(false);
-          return;
-        }
-        if (err.response?.status === 401) return;
-
-        setError(
-          (prev) =>
-            prev ||
-            extractErrorMessage(
-              err.response?.data,
-              err.message || "Gagal memuat agenda.",
-            ),
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setAgendaLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [token]);
+    };
+  }, [fetchAllDashboardData]);
 
   const filteredCutiIzin = useMemo(() => {
     const q = (searchQuery || "").trim().toLowerCase();

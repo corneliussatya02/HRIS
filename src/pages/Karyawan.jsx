@@ -1,8 +1,36 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { ambilKaryawan, ambilDetailKaryawan } from "../utils/karyawanApi";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import {
+  ambilKaryawan,
+  ambilDetailKaryawan,
+  ubahKaryawan,
+  ubahKehadiran,
+  accPkwt,
+  accKartap,
+  ambilBlobCvPelamar,
+  getPelamarIdDariKaryawan,
+  getCvUrl,
+} from "../utils/karyawanApi";
+import { useAuth } from "../context/AuthContext";
+import { ROLES } from "../utils/rbac";
 import "./Karyawan.css";
 
 const PAGE_SIZE = 10;
+
+const KEHADIRAN_OPTIONS = [
+  { value: "AKTIF", label: "Hadir / Aktif" },
+  { value: "CUTI", label: "Cuti" },
+  { value: "IZIN", label: "Izin" },
+];
+
+const STATUS_KARYAWAN_OPTIONS = ["TRAINING", "PKWT", "KARTAP"];
+
+const toDateInputValue = (tglString) => {
+  if (!tglString) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(tglString)) return tglString.slice(0, 10);
+  const d = new Date(tglString);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toISOString().slice(0, 10);
+};
 
 const formatTanggalSingkat = (tglString) => {
   if (!tglString) return "-";
@@ -34,17 +62,41 @@ const formatJenisKelamin = (jk) => {
   return jk || "-";
 };
 
-const ambilPesanError = (err) => {
+const getKehadiranBadgeClass = (status) => {
+  const s = (status || "AKTIF").toUpperCase();
+  if (s === "CUTI" || s === "IZIN") return "status-badge cuti";
+  return "status-badge aktif";
+};
+
+const ambilPesanError = async (err) => {
+  if (err?.response?.data instanceof Blob) {
+    try {
+      const parsed = JSON.parse(await err.response.data.text());
+      const list = parsed?.errorMessage;
+      if (Array.isArray(list) && list.length > 0) return list[0];
+      if (parsed?.message) return parsed.message;
+    } catch {
+      // abaikan jika bukan JSON
+    }
+  }
   const list = err?.response?.data?.errorMessage;
   if (Array.isArray(list) && list.length > 0) return list[0];
   return (
     err?.response?.data?.message ||
     err?.message ||
-    "Terjadi kesalahan saat mengambil data."
+    "Terjadi kesalahan saat memproses data."
   );
 };
 
 const Karyawan = () => {
+  const { currentUser } = useAuth() || {};
+  const role = currentUser?.role;
+
+  const canApproveStatus = useMemo(
+    () => role === ROLES.KEPALA_SDM || role === ROLES.ADMIN,
+    [role],
+  );
+
   const [employees, setEmployees] = useState([]);
   const [pageInfo, setPageInfo] = useState({
     pageNumber: 1,
@@ -65,23 +117,34 @@ const Karyawan = () => {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-
-    ambilKaryawan(
-      {
-        page,
-        size: PAGE_SIZE,
-        sortBy: "id",
-        direction: "ASC",
-        search: searchQuery,
-        status: selectedStatus || undefined,
-      },
-      controller.signal,
-    )
-      .then((payload) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loadingCv, setLoadingCv] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState(null);
+  const [formState, setFormState] = useState({
+    nik: "",
+    statusKehadiran: "AKTIF",
+    tanggalMasuk: "",
+    mulaiKontrak: "",
+    akhirKontrak: "",
+    statusKaryawan: "TRAINING",
+  });
+  const loadEmployeesList = useCallback(
+    async (signal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const payload = await ambilKaryawan(
+          {
+            page,
+            size: PAGE_SIZE,
+            sortBy: "id",
+            direction: "ASC",
+            search: searchQuery,
+            status: selectedStatus || undefined,
+          },
+          signal,
+        );
         const list = Array.isArray(payload?.content) ? payload.content : [];
         const pageable = payload?.pageable || {};
         setEmployees(list);
@@ -91,21 +154,45 @@ const Karyawan = () => {
           totalPages: Math.max(1, pageable.totalPages ?? 1),
           totalElements: pageable.totalElements ?? list.length,
         });
-      })
-      .catch((err) => {
+      } catch (err) {
         if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError") {
           return;
         }
-        setError(ambilPesanError(err));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
+        setError(await ambilPesanError(err));
+      } finally {
+        if (!signal?.aborted) {
           setLoading(false);
         }
-      });
+      }
+    },
+    [page, searchQuery, selectedStatus],
+  );
 
+  useEffect(() => {
+    const controller = new AbortController();
+    loadEmployeesList(controller.signal);
     return () => controller.abort();
-  }, [page, searchQuery, selectedStatus]);
+  }, [loadEmployeesList]);
+
+  const loadEmployeeDetail = useCallback(async (id, signal) => {
+    setDetailLoading(true);
+    setDetailError("");
+    try {
+      const detail = await ambilDetailKaryawan(id, signal);
+      setDetailData(detail);
+      return detail;
+    } catch (err) {
+      if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError") {
+        return null;
+      }
+      setDetailError(await ambilPesanError(err));
+      return null;
+    } finally {
+      if (!signal?.aborted) {
+        setDetailLoading(false);
+      }
+    }
+  }, []);
 
   const positionOptions = useMemo(() => {
     const positions = new Set();
@@ -123,23 +210,188 @@ const Karyawan = () => {
   const handleSelectAction = async (employee) => {
     setSelectedRowId(employee.id);
     setDetailData(null);
-    setDetailError("");
-    setDetailLoading(true);
-
-    try {
-      const detail = await ambilDetailKaryawan(employee.id);
-      setDetailData(detail);
-    } catch (err) {
-      setDetailError(ambilPesanError(err));
-    } finally {
-      setDetailLoading(false);
-    }
+    setIsEditing(false);
+    setActionFeedback(null);
+    await loadEmployeeDetail(employee.id);
   };
 
   const handleCloseDetail = () => {
     setSelectedRowId(null);
     setDetailData(null);
     setDetailError("");
+    setIsEditing(false);
+    setActionFeedback(null);
+  };
+
+  const handleStartEdit = () => {
+    const ringkasan = detailData?.ringkasan || {};
+    const tglMasukVal = toDateInputValue(ringkasan.tanggalMasuk);
+    const mulaiKontrakVal =
+      toDateInputValue(detailData?.mulaiKontrak) ||
+      tglMasukVal ||
+      new Date().toISOString().slice(0, 10);
+
+    setFormState({
+      nik: ringkasan.nik || detailData?.nik || "",
+      statusKehadiran: (
+        ringkasan.statusKehadiran ||
+        detailData?.statusKehadiran ||
+        "AKTIF"
+      ).toUpperCase(),
+      tanggalMasuk: tglMasukVal,
+      mulaiKontrak: mulaiKontrakVal,
+      akhirKontrak: toDateInputValue(detailData?.akhirKontrak),
+      statusKaryawan: (
+        ringkasan.statusKaryawan ||
+        detailData?.statusKaryawan ||
+        "TRAINING"
+      ).toUpperCase(),
+    });
+    setActionFeedback(null);
+    setIsEditing(true);
+  };
+
+  const handleSaveInline = async () => {
+    if (!selectedRowId) return;
+
+    setSaving(true);
+    setActionFeedback(null);
+
+    try {
+      const ringkasanLama = detailData?.ringkasan || {};
+      const kehadiranLama = (
+        ringkasanLama.statusKehadiran ||
+        detailData?.statusKehadiran ||
+        "AKTIF"
+      ).toUpperCase();
+
+      const nikLama = ringkasanLama.nik || detailData?.nik || "";
+      const nikBaru = formState.nik.trim();
+
+      const kehadiranBerubah = formState.statusKehadiran !== kehadiranLama;
+      const tanggalMasukLama = toDateInputValue(ringkasanLama.tanggalMasuk);
+      const akhirKontrakLama = toDateInputValue(detailData?.akhirKontrak);
+      const statusKaryawanLama = (
+        ringkasanLama.statusKaryawan ||
+        detailData?.statusKaryawan ||
+        ""
+      ).toUpperCase();
+
+      const dataKaryawanBerubah =
+        nikBaru !== nikLama ||
+        formState.tanggalMasuk !== tanggalMasukLama ||
+        formState.akhirKontrak !== akhirKontrakLama ||
+        (canApproveStatus && formState.statusKaryawan !== statusKaryawanLama);
+
+      if (kehadiranBerubah) {
+        await ubahKehadiran(selectedRowId, formState.statusKehadiran, "");
+      }
+
+      if (dataKaryawanBerubah) {
+        const posisiId =
+          detailData?.posisiId ??
+          ringkasanLama?.posisiId ??
+          detailData?.posisi?.id ??
+          ringkasanLama?.posisi?.id ??
+          null;
+
+        const payloadUpdate = {
+          nik: nikBaru || null,
+          noTlp: detailData?.noTlp ?? "",
+          posisiId,
+          tanggalMasuk: formState.tanggalMasuk || null,
+          akhirKontrak: formState.akhirKontrak || null,
+        };
+
+        if (canApproveStatus) {
+          payloadUpdate.statusKaryawan = formState.statusKaryawan;
+        }
+
+        await ubahKaryawan(selectedRowId, payloadUpdate);
+      }
+
+      await Promise.all([
+        loadEmployeeDetail(selectedRowId),
+        loadEmployeesList(),
+      ]);
+      window.dispatchEvent(new Event("hris:karyawan-updated"));
+
+      setIsEditing(false);
+      setActionFeedback({
+        type: "success",
+        text: "Perubahan tersimpan.",
+      });
+    } catch (err) {
+      setActionFeedback({
+        type: "error",
+        text: await ambilPesanError(err),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAccStatus = async (targetStatus) => {
+    if (!selectedRowId || !canApproveStatus) return;
+
+    const nikInput = formState.nik.trim();
+    if (!nikInput) {
+      setActionFeedback({
+        type: "error",
+        text: "Silakan isi NIK di pojok kiri atas terlebih dahulu sebelum ACC.",
+      });
+      return;
+    }
+
+    const mulaiKontrakVal =
+      formState.mulaiKontrak ||
+      toDateInputValue(detailData?.mulaiKontrak) ||
+      formState.tanggalMasuk ||
+      new Date().toISOString().slice(0, 10);
+
+    setSaving(true);
+    setActionFeedback(null);
+
+    try {
+      const bodyAcc = {
+        nik: nikInput,
+        noTlp: detailData?.noTlp ?? "",
+        tanggalMasuk:
+          formState.tanggalMasuk ||
+          toDateInputValue(detailData?.ringkasan?.tanggalMasuk) ||
+          undefined,
+        mulaiKontrak: mulaiKontrakVal,
+        akhirKontrak:
+          formState.akhirKontrak ||
+          toDateInputValue(detailData?.akhirKontrak) ||
+          undefined,
+      };
+
+      if (targetStatus === "PKWT") {
+        await accPkwt(selectedRowId, bodyAcc);
+      } else if (targetStatus === "KARTAP") {
+        await accKartap(selectedRowId, bodyAcc);
+      }
+
+      await Promise.all([
+        loadEmployeeDetail(selectedRowId),
+        loadEmployeesList(),
+      ]);
+      window.dispatchEvent(new Event("hris:karyawan-updated"));
+
+      setIsEditing(false);
+      setActionFeedback({
+        type: "success",
+        text: `Berhasil di-ACC menjadi ${targetStatus}.`,
+      });
+    } catch (err) {
+      setActionFeedback({
+        type: "error",
+        text: await ambilPesanError(err),
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const ringkasan = detailData?.ringkasan || {};
@@ -148,6 +400,44 @@ const Karyawan = () => {
     ringkasan.usia !== undefined && ringkasan.usia !== null
       ? `${ringkasan.usia} Tahun`
       : "-";
+
+  const skorPenilaian =
+    detailData?.skorPenilaian ??
+    detailData?.nilaiEvaluasi ??
+    detailData?.skorKondite ??
+    detailData?.skor ??
+    null;
+
+  const pelamarId = getPelamarIdDariKaryawan(detailData);
+  const cvUrl = getCvUrl(detailData);
+  const namaFileCv =
+    detailData?.namaFileCv ||
+    detailData?.cvNamaFile ||
+    detailData?.dokumenCv?.namaFile ||
+    "CV Karyawan";
+
+  const handleLihatCv = async () => {
+    if (!pelamarId) return;
+    setLoadingCv(true);
+    setActionFeedback(null);
+    try {
+      const blob = await ambilBlobCvPelamar(pelamarId);
+      const pdfBlob =
+        blob.type === "application/pdf"
+          ? blob
+          : new Blob([blob], { type: "application/pdf" });
+      const objectUrl = URL.createObjectURL(pdfBlob);
+      window.open(objectUrl, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    } catch (err) {
+      setActionFeedback({
+        type: "error",
+        text: await ambilPesanError(err),
+      });
+    } finally {
+      setLoadingCv(false);
+    }
+  };
 
   const startEntry =
     filteredData.length === 0
@@ -249,6 +539,7 @@ const Karyawan = () => {
                 ) : filteredData.length > 0 ? (
                   filteredData.map((emp) => {
                     const isSelected = selectedRowId === emp.id;
+                    const kehadiranLabel = emp.statusKehadiran || "AKTIF";
                     return (
                       <tr
                         key={emp.id}
@@ -269,8 +560,10 @@ const Karyawan = () => {
                         </td>
                         <td>{emp.statusKaryawan || "-"}</td>
                         <td>
-                          <span className="status-badge aktif">
-                            {emp.statusKehadiran || "AKTIF"}
+                          <span
+                            className={getKehadiranBadgeClass(kehadiranLabel)}
+                          >
+                            {kehadiranLabel}
                           </span>
                         </td>
                         <td className="text-center">
@@ -349,11 +642,32 @@ const Karyawan = () => {
             ) : (
               <>
                 <div className="detail-top-bar">
-                  <span className="font-mono detail-nik">
-                    {ringkasan.nik || "-"}
-                  </span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      aria-label="NIK"
+                      className="form-control inline-nik-input"
+                      placeholder="Input NIK..."
+                      value={formState.nik}
+                      onChange={(e) =>
+                        setFormState((prev) => ({
+                          ...prev,
+                          nik: e.target.value,
+                        }))
+                      }
+                    />
+                  ) : (
+                    <span className="font-mono detail-nik">
+                      {ringkasan.nik || "-"}
+                    </span>
+                  )}
+
                   <div className="detail-top-actions">
-                    <span className="status-badge aktif">
+                    <span
+                      className={getKehadiranBadgeClass(
+                        ringkasan.statusKehadiran,
+                      )}
+                    >
                       {ringkasan.statusKehadiran || "AKTIF"}
                     </span>
                     <button
@@ -370,6 +684,18 @@ const Karyawan = () => {
                   <h3>{ringkasan.nama || "-"}</h3>
                   <p>{ringkasan.posisiNama || "-"}</p>
                 </div>
+
+                {actionFeedback && (
+                  <div
+                    className={
+                      actionFeedback.type === "error"
+                        ? "feedback-box error"
+                        : "feedback-box success"
+                    }
+                  >
+                    {actionFeedback.text}
+                  </div>
+                )}
 
                 <hr className="detail-divider" />
 
@@ -390,9 +716,31 @@ const Karyawan = () => {
                     </div>
                     <div className="kontak-item">
                       <span className="kontak-label">Keterangan Hadir:</span>
-                      <span className="kontak-value">
-                        {detailData?.keteranganKehadiran || "-"}
-                      </span>
+                      {isEditing ? (
+                        <select
+                          aria-label="Keterangan Hadir"
+                          className="form-control inline-select"
+                          value={formState.statusKehadiran}
+                          onChange={(e) =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              statusKehadiran: e.target.value,
+                            }))
+                          }
+                        >
+                          {KEHADIRAN_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="kontak-value">
+                          {detailData?.keteranganKehadiran ||
+                            ringkasan.statusKehadiran ||
+                            "-"}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -434,27 +782,153 @@ const Karyawan = () => {
                   <div className="info-grid">
                     <div className="info-item">
                       <span className="info-label">Status Karyawan</span>
-                      <span className="info-value">
-                        {ringkasan.statusKaryawan || "-"}
-                      </span>
+                      {isEditing ? (
+                        <select
+                          aria-label="Status Karyawan"
+                          className="form-control form-control--compact"
+                          disabled={!canApproveStatus}
+                          value={formState.statusKaryawan}
+                          onChange={(e) =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              statusKaryawan: e.target.value,
+                            }))
+                          }
+                        >
+                          {STATUS_KARYAWAN_OPTIONS.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="info-value">
+                          {ringkasan.statusKaryawan || "-"}
+                        </span>
+                      )}
                     </div>
+
                     <div className="info-item">
                       <span className="info-label">Tanggal Masuk</span>
-                      <span className="info-value">
-                        {formatTanggalLengkap(ringkasan.tanggalMasuk)}
-                      </span>
+                      {isEditing ? (
+                        <input
+                          type="date"
+                          aria-label="Tanggal Masuk"
+                          className="form-control form-control--compact"
+                          value={formState.tanggalMasuk}
+                          onChange={(e) =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              tanggalMasuk: e.target.value,
+                            }))
+                          }
+                        />
+                      ) : (
+                        <span className="info-value">
+                          {formatTanggalLengkap(ringkasan.tanggalMasuk)}
+                        </span>
+                      )}
                     </div>
+
                     <div className="info-item">
                       <span className="info-label">Mulai Kontrak</span>
+                      {isEditing ? (
+                        <input
+                          type="date"
+                          aria-label="Mulai Kontrak"
+                          className="form-control form-control--compact"
+                          value={formState.mulaiKontrak}
+                          onChange={(e) =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              mulaiKontrak: e.target.value,
+                            }))
+                          }
+                        />
+                      ) : (
+                        <span className="info-value">
+                          {formatTanggalLengkap(detailData?.mulaiKontrak)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="info-item">
+                      <span className="info-label">Akhir Kontrak</span>
+                      {isEditing ? (
+                        <input
+                          type="date"
+                          aria-label="Akhir Kontrak"
+                          className="form-control form-control--compact"
+                          value={formState.akhirKontrak}
+                          onChange={(e) =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              akhirKontrak: e.target.value,
+                            }))
+                          }
+                        />
+                      ) : (
+                        <span className="info-value">
+                          {formatTanggalLengkap(detailData?.akhirKontrak)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {isEditing &&
+                    canApproveStatus &&
+                    ringkasan.statusKaryawan !== "PKWT" &&
+                    ringkasan.statusKaryawan !== "KARTAP" && (
+                      <div className="acc-box">
+                        <span className="acc-label">Persetujuan Kontrak</span>
+                        <button
+                          type="button"
+                          className="btn-acc"
+                          disabled={saving}
+                          onClick={() => handleAccStatus("PKWT")}
+                        >
+                          ACC
+                        </button>
+                      </div>
+                    )}
+                </div>
+
+                <hr className="detail-divider" />
+
+                <div className="detail-section">
+                  <h4 className="section-heading">PENILAIAN & DOKUMEN CV</h4>
+                  <div className="info-grid">
+                    <div className="info-item">
+                      <span className="info-label">Skor Penilaian</span>
                       <span className="info-value">
-                        {formatTanggalLengkap(detailData?.mulaiKontrak)}
+                        {skorPenilaian !== null && skorPenilaian !== undefined
+                          ? skorPenilaian
+                          : "-"}
                       </span>
                     </div>
                     <div className="info-item">
-                      <span className="info-label">Akhir Kontrak</span>
-                      <span className="info-value">
-                        {formatTanggalLengkap(detailData?.akhirKontrak)}
-                      </span>
+                      <span className="info-label">Berkas CV</span>
+                      {pelamarId ? (
+                        <button
+                          type="button"
+                          className="btn-aksi btn-cv"
+                          disabled={loadingCv}
+                          onClick={handleLihatCv}
+                        >
+                          {loadingCv ? "Membuka..." : "Lihat CV"}
+                        </button>
+                      ) : cvUrl ? (
+                        <a
+                          href={cvUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="cv-link"
+                        >
+                          Lihat {namaFileCv}
+                        </a>
+                      ) : (
+                        <span className="info-value">Belum tersedia</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -466,9 +940,35 @@ const Karyawan = () => {
                       {detailData?.penggunaId ?? "Belum tertaut"}
                     </span>
                   </div>
-                  <button type="button" className="btn-primary">
-                    Edit
-                  </button>
+
+                  {isEditing ? (
+                    <div className="edit-form-actions">
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={saving}
+                        onClick={() => setIsEditing(false)}
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        disabled={saving}
+                        onClick={handleSaveInline}
+                      >
+                        {saving ? "Menyimpan..." : "Simpan"}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={handleStartEdit}
+                    >
+                      Edit
+                    </button>
+                  )}
                 </div>
               </>
             )}

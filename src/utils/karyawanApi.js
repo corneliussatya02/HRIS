@@ -23,6 +23,34 @@ export async function ambilKaryawan(params = {}, signal) {
   return res.data?.payload ?? res.data;
 }
 
+export function getPelamarIdDariKaryawan(detailData) {
+  return (
+    detailData?.pelamarId ??
+    detailData?.idPelamar ??
+    detailData?.lamaran?.pelamarId ??
+    detailData?.lamaran?.id ??
+    null
+  );
+}
+
+export function getCvUrl(detailData) {
+  return (
+    detailData?.cvUrl ||
+    detailData?.urlCv ||
+    detailData?.fileCvUrl ||
+    detailData?.lamaran?.cvUrl ||
+    detailData?.dokumenCv?.url ||
+    null
+  );
+}
+
+export async function ambilBlobCvPelamar(pelamarId) {
+  const res = await api.get(`/api/pelamar/${pelamarId}/cv`, {
+    responseType: "blob",
+  });
+  return res.data;
+}
+
 export async function ambilDetailKaryawan(id, signal) {
   const res = await api.get(`/api/karyawan/${id}`, { signal });
   return res.data?.payload ?? res.data;
@@ -58,7 +86,7 @@ export async function koreksiIdentitas(id, body) {
 export async function ubahKehadiran(id, statusKehadiran, keterangan) {
   const res = await api.put(`/api/karyawan/${id}/kehadiran`, {
     statusKehadiran,
-    keterangan: keterangan || undefined,
+    keterangan: keterangan ?? "",
   });
   return res.data?.payload ?? res.data;
 }
