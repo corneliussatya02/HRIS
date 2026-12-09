@@ -40,35 +40,33 @@ export async function ambilKaryawan(params = {}, signal) {
 }
 
 export function getPelamarIdDariKaryawan(detailData) {
+  if (!detailData) return null;
+
+  const r = detailData.ringkasan || {};
+  const cvObj =
+    detailData.dokumenCv || detailData.cv || r.dokumenCv || r.cv || {};
+
   return (
-    detailData?.pelamarId ??
-    detailData?.idPelamar ??
-    detailData?.lamaran?.pelamarId ??
-    detailData?.lamaran?.id ??
+    detailData.pelamarId ??
+    detailData.idPelamar ??
+    detailData.kandidatId ??
+    detailData.idKandidat ??
+    detailData.pelamar?.id ??
+    r.pelamarId ??
+    r.idPelamar ??
+    r.kandidatId ??
+    r.idKandidat ??
+    r.pelamar?.id ??
+    cvObj.pelamarId ??
+    cvObj.idPelamar ??
     null
   );
 }
 
-export function getCvUrl(detailData) {
-  return (
-    detailData?.cvUrl ||
-    detailData?.urlCv ||
-    detailData?.fileCvUrl ||
-    detailData?.lamaran?.cvUrl ||
-    detailData?.dokumenCv?.url ||
-    null
-  );
-}
-
-export async function ambilBlobCvPelamar(pelamarId, signal) {
-  assertRequiredId(pelamarId, "ID Pelamar");
-  const res = await api.get(
-    `/api/pelamar/${encodeURIComponent(pelamarId)}/cv`,
-    {
-      responseType: "blob",
-      signal,
-    },
-  );
+export async function ambilBlobCvPelamar(pelamarId) {
+  const res = await api.get(`/api/pelamar/${pelamarId}/cv`, {
+    responseType: "blob",
+  });
   return res.data;
 }
 

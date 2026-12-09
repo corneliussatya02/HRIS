@@ -638,7 +638,7 @@ export default function Rekrutmen() {
             <div className="rek-card-title-row">
               <h2>Data Diri Pelamar</h2>
               <span className="rek-meta-note">
-                {editingId ? `Mode Edit (#${editingId})` : "Wajib diisi"}
+                {editingId ? `Mode Edit` : "Wajib diisi"}
               </span>
             </div>
             <div className="rek-form-grid">
@@ -922,23 +922,29 @@ export default function Rekrutmen() {
                 </div>
               </div>
             </div>
-            <button
-              type="submit"
-              className="rek-submit-btn"
-              disabled={submitting}
-            >
-              {submitting ? "Menyimpan..." : editingId ? "Perbarui " : "Simpan"}
-            </button>
-            {editingId && (
+            <div className={editingId ? "rek-edit-actions-row" : ""}>
               <button
-                type="button"
-                className="rek-view-btn"
-                style={{ marginTop: "8px", width: "100%" }}
-                onClick={resetForm}
+                type="submit"
+                className="rek-submit-btn"
+                disabled={submitting}
               >
-                Batal Edit
+                {submitting
+                  ? "Menyimpan..."
+                  : editingId
+                    ? "Perbarui"
+                    : "Simpan"}
               </button>
-            )}
+              {editingId && (
+                <button
+                  type="button"
+                  className="rek-cancel-edit-btn"
+                  disabled={submitting}
+                  onClick={resetForm}
+                >
+                  Batal
+                </button>
+              )}
+            </div>
           </Card>
         </div>
       </div>

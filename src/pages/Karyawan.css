@@ -202,13 +202,13 @@
   width: 140px;
   padding: 4px 8px;
   font-size: 11.5px;
-  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-family: "Fira Code", Consolas, monospace;
 }
 
-.font-mono {
-  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+/* .font-mono {
+  font-family: "Fira Code", Consolas, monospace;
   font-size: 11px;
-}
+} */
 
 .nik-cell {
   font-weight: 600;

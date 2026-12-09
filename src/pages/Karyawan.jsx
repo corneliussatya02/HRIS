@@ -14,8 +14,8 @@ import {
   accKartap,
   ambilBlobCvPelamar,
   getPelamarIdDariKaryawan,
-  getCvUrl,
 } from "../utils/karyawanApi";
+import { unduhCv } from "../utils/pelamarApi";
 import { ambilPosisi } from "../utils/masterApi";
 import { useAuth } from "../context/AuthContext";
 import { ROLES } from "../utils/rbac";
@@ -158,13 +158,22 @@ const Karyawan = () => {
     const controller = new AbortController();
     ambilPosisi(controller.signal)
       .then((list) => {
-        setPosisiList(Array.isArray(list) ? list : []);
+        if (!controller.signal.aborted) {
+          setPosisiList(Array.isArray(list) ? list : []);
+        }
       })
       .catch((err) => {
-        if (err?.code !== "ERR_CANCELED" && err?.name !== "CanceledError") {
+        const isAborted =
+          controller.signal.aborted ||
+          err?.code === "ERR_CANCELED" ||
+          err?.code === "ERR_ABORTED" ||
+          err?.name === "CanceledError" ||
+          err?.name === "AbortError";
+        if (!isAborted) {
           console.error(err);
         }
       });
+
     return () => controller.abort();
   }, []);
 
@@ -470,12 +479,11 @@ const Karyawan = () => {
     null;
 
   const pelamarId = getPelamarIdDariKaryawan(detailData);
-  const cvUrl = getCvUrl(detailData);
   const namaFileCv =
     detailData?.namaFileCv ||
     detailData?.cvNamaFile ||
     detailData?.dokumenCv?.namaFile ||
-    "CV Karyawan";
+    `cv-pelamar-${pelamarId || "dokumen"}.pdf`;
 
   const handleLihatCv = async () => {
     if (!pelamarId) return;
@@ -484,7 +492,7 @@ const Karyawan = () => {
     try {
       const blob = await ambilBlobCvPelamar(pelamarId);
       const pdfBlob =
-        blob.type === "application/pdf"
+        blob?.type === "application/pdf"
           ? blob
           : new Blob([blob], { type: "application/pdf" });
       const objectUrl = URL.createObjectURL(pdfBlob);
@@ -505,6 +513,22 @@ const Karyawan = () => {
       setLoadingCv(false);
     }
   };
+
+  // const handleUnduhCv = async () => {
+  //   if (!pelamarId) return;
+  //   setLoadingCv(true);
+  //   setActionFeedback(null);
+  //   try {
+  //     await unduhCv(pelamarId, namaFileCv);
+  //   } catch (err) {
+  //     setActionFeedback({
+  //       type: "error",
+  //       text: await ambilPesanError(err),
+  //     });
+  //   } finally {
+  //     setLoadingCv(false);
+  //   }
+  // };
 
   const startEntry =
     employees.length === 0
@@ -557,7 +581,7 @@ const Karyawan = () => {
           }}
           aria-label="Filter Posisi"
         >
-          <option value="">Semua Posisi ({pageInfo.totalElements})</option>
+          <option value="">Semua Posisi</option>
           {posisiList.map((pos) => (
             <option key={pos.id} value={String(pos.id)}>
               {pos.nama}
@@ -615,14 +639,12 @@ const Karyawan = () => {
                         key={emp.id}
                         className={isSelected ? "row-active" : ""}
                       >
-                        <td className="font-mono nik-cell">{emp.nik || "-"}</td>
+                        <td className="nik-cell">{emp.nik || "-"}</td>
                         <td className="nama-cell">{emp.nama || "-"}</td>
                         <td className="jabatan-cell">
                           {emp.posisiNama || "-"}
                         </td>
-                        <td className="font-mono">
-                          {formatTanggalSingkat(emp.tanggalMasuk)}
-                        </td>
+                        <td>{formatTanggalSingkat(emp.tanggalMasuk)}</td>
                         <td>
                           {emp.usia !== undefined && emp.usia !== null
                             ? `${emp.usia} Tahun`
@@ -662,8 +684,8 @@ const Karyawan = () => {
           <div className="table-footer">
             <span>
               Menampilkan {startEntry}–{endEntry} dari total{" "}
-              {pageInfo.totalElements} entri (Halaman {pageInfo.pageNumber} dari{" "}
-              {pageInfo.totalPages})
+              {pageInfo.totalElements} karyawan (Halaman {pageInfo.pageNumber}{" "}
+              dari {pageInfo.totalPages})
             </span>
             <div className="pagination-controls">
               <button
@@ -698,7 +720,7 @@ const Karyawan = () => {
             ) : detailError ? (
               <>
                 <div className="detail-top-bar">
-                  <span className="font-mono detail-nik">Error</span>
+                  <span className="detail-nik">Error</span>
                   <button
                     type="button"
                     className="btn-close-detail"
@@ -740,7 +762,7 @@ const Karyawan = () => {
                           }
                         />
                       ) : (
-                        <span className="font-mono detail-nik">
+                        <span className="detail-nik">
                           {detailRingkasan.nik || "-"}
                         </span>
                       )}
@@ -896,7 +918,6 @@ const Karyawan = () => {
                           {isEditing ? (
                             <input
                               type="date"
-                              aria-label="Tanggal Masuk"
                               className="form-control form-control--compact"
                               value={formState.tanggalMasuk}
                               onChange={(e) =>
@@ -1002,7 +1023,7 @@ const Karyawan = () => {
 
                     <div className="detail-section">
                       <h4 className="section-heading">
-                        PENILAIAN & DOKUMEN CV
+                        PENILAIAN &amp; DOKUMEN CV
                       </h4>
                       <div className="info-grid">
                         <div className="info-item">
@@ -1017,23 +1038,30 @@ const Karyawan = () => {
                         <div className="info-item">
                           <span className="info-label">Berkas CV</span>
                           {pelamarId ? (
-                            <button
-                              type="button"
-                              className="btn-aksi btn-cv"
-                              disabled={loadingCv}
-                              onClick={handleLihatCv}
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: "8px",
+                                flexWrap: "wrap",
+                              }}
                             >
-                              {loadingCv ? "Membuka..." : "Lihat CV"}
-                            </button>
-                          ) : cvUrl ? (
-                            <a
-                              href={cvUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="cv-link"
-                            >
-                              Lihat {namaFileCv}
-                            </a>
+                              <button
+                                type="button"
+                                className="btn-aksi btn-cv"
+                                disabled={loadingCv}
+                                onClick={handleLihatCv}
+                              >
+                                {loadingCv ? "Membuka..." : "Lihat CV"}
+                              </button>
+                              {/* <button
+                                type="button"
+                                className="btn-aksi"
+                                disabled={loadingCv}
+                                onClick={handleUnduhCv}
+                              >
+                                {loadingCv ? "Mengunduh..." : "Unduh CV"}
+                              </button> */}
+                            </div>
                           ) : (
                             <span className="info-value">Belum tersedia</span>
                           )}
