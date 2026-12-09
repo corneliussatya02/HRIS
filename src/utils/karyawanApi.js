@@ -1,17 +1,33 @@
 import api from "./api";
 
+const assertRequiredId = (value, label = "ID") => {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    throw new Error(`${label} wajib diisi.`);
+  }
+};
+
 export async function ambilKaryawan(params = {}, signal) {
+  const trimmedSearch =
+    typeof params.search === "string" ? params.search.trim() : "";
+  const trimmedPosisi =
+    typeof params.posisi === "string" ? params.posisi.trim() : "";
+
+  const kehadiranList = Array.isArray(params.kehadiran)
+    ? params.kehadiran.filter(Boolean)
+    : params.kehadiran
+      ? [params.kehadiran]
+      : [];
+
   const cleanParams = {
     page: params.page ?? 1,
     size: params.size ?? 10,
     sortBy: params.sortBy || undefined,
     direction: params.direction || undefined,
-    search: params.search?.trim() ? params.search.trim() : undefined,
+    search: trimmedSearch || undefined,
     status: params.status || undefined,
-    kehadiran:
-      Array.isArray(params.kehadiran) && params.kehadiran.length > 0
-        ? params.kehadiran
-        : params.kehadiran || undefined,
+    posisi: trimmedPosisi || undefined,
+    posisiId: params.posisiId ?? undefined,
+    kehadiran: kehadiranList.length > 0 ? kehadiranList : undefined,
     tanpaAkun: params.tanpaAkun === true ? true : undefined,
   };
 
@@ -44,19 +60,28 @@ export function getCvUrl(detailData) {
   );
 }
 
-export async function ambilBlobCvPelamar(pelamarId) {
-  const res = await api.get(`/api/pelamar/${pelamarId}/cv`, {
-    responseType: "blob",
-  });
+export async function ambilBlobCvPelamar(pelamarId, signal) {
+  assertRequiredId(pelamarId, "ID Pelamar");
+  const res = await api.get(
+    `/api/pelamar/${encodeURIComponent(pelamarId)}/cv`,
+    {
+      responseType: "blob",
+      signal,
+    },
+  );
   return res.data;
 }
 
 export async function ambilDetailKaryawan(id, signal) {
-  const res = await api.get(`/api/karyawan/${id}`, { signal });
+  assertRequiredId(id, "ID Karyawan");
+  const res = await api.get(`/api/karyawan/${encodeURIComponent(id)}`, {
+    signal,
+  });
   return res.data?.payload ?? res.data;
 }
 
 export async function cariKaryawanByNik(nik, signal) {
+  assertRequiredId(nik, "NIK");
   const res = await api.get(`/api/karyawan/nik/${encodeURIComponent(nik)}`, {
     signal,
   });
@@ -64,7 +89,10 @@ export async function cariKaryawanByNik(nik, signal) {
 }
 
 export async function ambilRiwayatStatus(id, signal) {
-  const res = await api.get(`/api/karyawan/${id}/riwayat`, { signal });
+  assertRequiredId(id, "ID Karyawan");
+  const res = await api.get(`/api/karyawan/${encodeURIComponent(id)}/riwayat`, {
+    signal,
+  });
   return res.data?.payload ?? res.data;
 }
 
@@ -74,34 +102,52 @@ export async function ambilKontrakBerakhir(signal) {
 }
 
 export async function ubahKaryawan(id, body) {
-  const res = await api.put(`/api/karyawan/${id}`, body);
+  assertRequiredId(id, "ID Karyawan");
+  const res = await api.put(`/api/karyawan/${encodeURIComponent(id)}`, body);
   return res.data?.payload ?? res.data;
 }
 
 export async function koreksiIdentitas(id, body) {
-  const res = await api.put(`/api/karyawan/${id}/identitas`, body);
+  assertRequiredId(id, "ID Karyawan");
+  const res = await api.put(
+    `/api/karyawan/${encodeURIComponent(id)}/identitas`,
+    body,
+  );
   return res.data?.payload ?? res.data;
 }
 
-export async function ubahKehadiran(id, statusKehadiran, keterangan) {
-  const res = await api.put(`/api/karyawan/${id}/kehadiran`, {
-    statusKehadiran,
-    keterangan: keterangan ?? "",
-  });
+export async function ubahKehadiran(id, statusKehadiran, keterangan = "") {
+  assertRequiredId(id, "ID Karyawan");
+  const res = await api.put(
+    `/api/karyawan/${encodeURIComponent(id)}/kehadiran`,
+    {
+      statusKehadiran,
+      keterangan: keterangan ?? "",
+    },
+  );
   return res.data?.payload ?? res.data;
 }
 
 export async function accPkwt(id, body) {
-  const res = await api.put(`/api/karyawan/${id}/acc-pkwt`, body);
+  assertRequiredId(id, "ID Karyawan");
+  const res = await api.put(
+    `/api/karyawan/${encodeURIComponent(id)}/acc-pkwt`,
+    body,
+  );
   return res.data?.payload ?? res.data;
 }
 
 export async function accKartap(id, body) {
-  const res = await api.put(`/api/karyawan/${id}/acc-kartap`, body);
+  assertRequiredId(id, "ID Karyawan");
+  const res = await api.put(
+    `/api/karyawan/${encodeURIComponent(id)}/acc-kartap`,
+    body,
+  );
   return res.data?.payload ?? res.data;
 }
 
 export async function hapusKaryawan(id) {
-  const res = await api.delete(`/api/karyawan/${id}`);
+  assertRequiredId(id, "ID Karyawan");
+  const res = await api.delete(`/api/karyawan/${encodeURIComponent(id)}`);
   return res.data?.payload ?? res.data;
 }

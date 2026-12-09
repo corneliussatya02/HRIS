@@ -182,7 +182,6 @@ export default function Dashboard() {
         setError("");
       }
 
-      // 1. Ringkasan utama
       const ringkasanPromise = (async () => {
         try {
           const res = await api.get("/api/dashboard/ringkasan", {
@@ -227,7 +226,6 @@ export default function Dashboard() {
         }
       })();
 
-      // 2. Karyawan sedang cuti / izin
       const cutiIzinPromise = (async () => {
         try {
           const result = await sedangCutiIzin(controller.signal);
@@ -263,7 +261,6 @@ export default function Dashboard() {
         }
       })();
 
-      // 3. Kontrak berakhir
       const agendaPromise = (async () => {
         try {
           const list = await kontrakBerakhir(controller.signal);
@@ -439,7 +436,7 @@ export default function Dashboard() {
               </div>
               <div className="rspr-agenda-list">
                 {agendaLoading ? (
-                  <p className="rspr-empty-state">Memuat agenda...</p>
+                  <p className="rspr-empty-state">Memuat..</p>
                 ) : agendas.length === 0 ? (
                   <p className="rspr-empty-state">
                     Tidak ada kontrak yang berakhir dalam 30 hari.
