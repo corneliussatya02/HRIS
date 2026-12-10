@@ -16,6 +16,8 @@ import {
   getPelamarIdDariKaryawan,
 } from "../utils/karyawanApi";
 import { unduhCv } from "../utils/pelamarApi";
+import { ambilKonditeKaryawan } from "../utils/konditeAPI";
+import { formatPersen } from "../utils/format";
 import { ambilPosisi } from "../utils/masterApi";
 import { useAuth } from "../context/AuthContext";
 import { ROLES } from "../utils/rbac";
@@ -130,6 +132,7 @@ const Karyawan = () => {
 
   const [selectedRowId, setSelectedRowId] = useState(null);
   const [detailData, setDetailData] = useState(null);
+  const [konditeTerakhir, setKonditeTerakhir] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
 
@@ -241,29 +244,51 @@ const Karyawan = () => {
     refreshTick,
   ]);
 
-  const loadEmployeeDetail = useCallback(async (id, signal) => {
-    setDetailLoading(true);
-    setDetailError("");
+  const loadKonditeTerakhir = useCallback(async (id) => {
+    if (!id) {
+      setKonditeTerakhir(null);
+      return;
+    }
     try {
-      const detail = await ambilDetailKaryawan(id, signal);
-      setDetailData(detail);
-      return detail;
-    } catch (err) {
-      if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError") {
-        return null;
-      }
-      setDetailError(await ambilPesanError(err));
-      return null;
-    } finally {
-      if (!signal?.aborted) {
-        setDetailLoading(false);
-      }
+      const list = await ambilKonditeKaryawan(id);
+      setKonditeTerakhir(
+        Array.isArray(list) && list.length > 0 ? list[0] : null,
+      );
+    } catch {
+      setKonditeTerakhir(null);
     }
   }, []);
+
+  const loadEmployeeDetail = useCallback(
+    async (id, signal) => {
+      setDetailLoading(true);
+      setDetailError("");
+      try {
+        const [detail] = await Promise.all([
+          ambilDetailKaryawan(id, signal),
+          loadKonditeTerakhir(id),
+        ]);
+        setDetailData(detail);
+        return detail;
+      } catch (err) {
+        if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError") {
+          return null;
+        }
+        setDetailError(await ambilPesanError(err));
+        return null;
+      } finally {
+        if (!signal?.aborted) {
+          setDetailLoading(false);
+        }
+      }
+    },
+    [loadKonditeTerakhir],
+  );
 
   const handleSelectAction = async (employee) => {
     setSelectedRowId(employee.id);
     setDetailData(null);
+    setKonditeTerakhir(null);
     setIsEditing(false);
     setActionFeedback(null);
     await loadEmployeeDetail(employee.id);
@@ -272,6 +297,7 @@ const Karyawan = () => {
   const handleCloseDetail = () => {
     setSelectedRowId(null);
     setDetailData(null);
+    setKonditeTerakhir(null);
     setDetailError("");
     setIsEditing(false);
     setActionFeedback(null);
@@ -472,10 +498,12 @@ const Karyawan = () => {
       : "-";
 
   const skorPenilaian =
+    detailData?.persentaseKonditeTerakhir ??
     detailData?.skorPenilaian ??
     detailData?.nilaiEvaluasi ??
     detailData?.skorKondite ??
     detailData?.skor ??
+    konditeTerakhir?.persentase ??
     null;
 
   const pelamarId = getPelamarIdDariKaryawan(detailData);
@@ -1031,7 +1059,7 @@ const Karyawan = () => {
                           <span className="info-value">
                             {skorPenilaian !== null &&
                             skorPenilaian !== undefined
-                              ? skorPenilaian
+                              ? formatPersen(skorPenilaian)
                               : "-"}
                           </span>
                         </div>
