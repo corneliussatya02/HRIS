@@ -30,7 +30,12 @@ const KEHADIRAN_OPTIONS = [
   { value: "CUTI", label: "Cuti" },
   { value: "IZIN", label: "Izin" },
 ];
-
+const getKehadiranBadgeClass = (status) => {
+  const s = (status || "AKTIF").toUpperCase();
+  if (s === "CUTI") return "status-badge cuti";
+  if (s === "IZIN") return "status-badge izin";
+  return "status-badge aktif";
+};
 const STATUS_KARYAWAN_OPTIONS = ["TRAINING", "PKWT", "KARTAP"];
 
 const toDateInputValue = (tglString) => {
@@ -71,11 +76,19 @@ const formatJenisKelamin = (jk) => {
   return jk || "-";
 };
 
-const getKehadiranBadgeClass = (status) => {
-  const s = (status || "AKTIF").toUpperCase();
-  if (s === "CUTI") return "status-badge cuti";
-  if (s === "IZIN") return "status-badge izin";
-  return "status-badge aktif";
+const getKehadiranOptionsByStatus = (statusKaryawan) => {
+  const st = (statusKaryawan || "").toUpperCase();
+  return KEHADIRAN_OPTIONS.map((opt) => ({
+    ...opt,
+    disabled: st === "TRAINING" && opt.value === "CUTI",
+  }));
+};
+
+const getStatusKaryawanOptionsByCurrent = (currentStatus) => {
+  const st = (currentStatus || "TRAINING").toUpperCase();
+  if (st === "KARTAP") return ["KARTAP"];
+  if (st === "PKWT") return ["PKWT", "KARTAP"];
+  return ["TRAINING", "PKWT"];
 };
 
 const ambilPesanError = async (err) => {
@@ -85,9 +98,7 @@ const ambilPesanError = async (err) => {
       const list = parsed?.errorMessage;
       if (Array.isArray(list) && list.length > 0) return list[0];
       if (parsed?.message) return parsed.message;
-    } catch {
-      // Abaikan jika blob bukan JSON valid
-    }
+    } catch {}
   }
   const list = err?.response?.data?.errorMessage;
   if (Array.isArray(list) && list.length > 0) return list[0];
@@ -339,19 +350,34 @@ const Karyawan = () => {
   const handleSaveInline = async () => {
     if (!selectedRowId) return;
 
-    setSaving(true);
     setActionFeedback(null);
 
+    const ringkasanLama = detailData?.ringkasan || {};
+    const statusKaryawanLama = (
+      ringkasanLama.statusKaryawan ||
+      detailData?.statusKaryawan ||
+      ""
+    ).toUpperCase();
+
+    const statusTarget = canApproveStatus
+      ? (formState.statusKaryawan || statusKaryawanLama).toUpperCase()
+      : statusKaryawanLama;
+
+    const kehadiranTarget = (
+      formState.statusKehadiran || "AKTIF"
+    ).toUpperCase();
+
+    if (statusTarget === "TRAINING" && kehadiranTarget === "CUTI") {
+      setActionFeedback({
+        type: "error",
+        text: "Status TRAINING hanya bisa IZIN dan tidak bisa CUTI.",
+      });
+      return;
+    }
+
+    setSaving(true);
+
     try {
-      const ringkasanLama = detailData?.ringkasan || {};
-      const statusKaryawanLama = (
-        ringkasanLama.statusKaryawan ||
-        detailData?.statusKaryawan ||
-        ""
-      ).toUpperCase();
-      const statusTarget = canApproveStatus
-        ? formState.statusKaryawan
-        : statusKaryawanLama;
       const isTargetKartap = statusTarget === "KARTAP";
 
       const kehadiranLama = (
@@ -363,18 +389,26 @@ const Karyawan = () => {
       const nikLama = ringkasanLama.nik || detailData?.nik || "";
       const nikBaru = formState.nik.trim();
 
-      const kehadiranBerubah = formState.statusKehadiran !== kehadiranLama;
+      const kehadiranBerubah = kehadiranTarget !== kehadiranLama;
       const tanggalMasukLama = toDateInputValue(ringkasanLama.tanggalMasuk);
       const akhirKontrakLama = toDateInputValue(detailData?.akhirKontrak);
+      const akhirKontrakTarget = isTargetKartap
+        ? null
+        : formState.akhirKontrak || null;
+
+      const statusKaryawanBerubah =
+        canApproveStatus &&
+        Boolean(statusTarget) &&
+        statusTarget !== statusKaryawanLama;
 
       const dataKaryawanBerubah =
         nikBaru !== nikLama ||
         formState.tanggalMasuk !== tanggalMasukLama ||
-        (!isTargetKartap && formState.akhirKontrak !== akhirKontrakLama) ||
-        (canApproveStatus && formState.statusKaryawan !== statusKaryawanLama);
+        akhirKontrakTarget !== (akhirKontrakLama || null) ||
+        statusKaryawanBerubah;
 
       if (kehadiranBerubah) {
-        await ubahKehadiran(selectedRowId, formState.statusKehadiran, "");
+        await ubahKehadiran(selectedRowId, kehadiranTarget, "");
       }
 
       if (dataKaryawanBerubah) {
@@ -390,11 +424,11 @@ const Karyawan = () => {
           noTlp: detailData?.noTlp ?? "",
           posisiId,
           tanggalMasuk: formState.tanggalMasuk || null,
-          akhirKontrak: isTargetKartap ? null : formState.akhirKontrak || null,
+          akhirKontrak: akhirKontrakTarget,
         };
 
-        if (canApproveStatus) {
-          payloadUpdate.statusKaryawan = formState.statusKaryawan;
+        if (statusKaryawanBerubah) {
+          payloadUpdate.statusKaryawan = statusTarget;
         }
 
         await ubahKaryawan(selectedRowId, payloadUpdate);
@@ -772,6 +806,11 @@ const Karyawan = () => {
                     ? formState.statusKaryawan
                     : statusKaryawanAktif) === "KARTAP";
 
+                const opsiKehadiran = getKehadiranOptionsByStatus(
+                  isEditing ? formState.statusKaryawan : statusKaryawanAktif,
+                );
+                const opsiStatusKaryawan =
+                  getStatusKaryawanOptionsByCurrent(statusKaryawanAktif);
                 return (
                   <>
                     <div className="detail-top-bar">
@@ -863,8 +902,12 @@ const Karyawan = () => {
                                 }))
                               }
                             >
-                              {KEHADIRAN_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
+                              {opsiKehadiran.map((opt) => (
+                                <option
+                                  key={opt.value}
+                                  value={opt.value}
+                                  disabled={opt.disabled}
+                                >
                                   {opt.label}
                                 </option>
                               ))}
@@ -928,7 +971,7 @@ const Karyawan = () => {
                                 }))
                               }
                             >
-                              {STATUS_KARYAWAN_OPTIONS.map((st) => (
+                              {opsiStatusKaryawan.map((st) => (
                                 <option key={st} value={st}>
                                   {st}
                                 </option>
@@ -1019,7 +1062,8 @@ const Karyawan = () => {
 
                       {isEditing &&
                         canApproveStatus &&
-                        statusKaryawanAktif !== "KARTAP" && (
+                        (statusKaryawanAktif === "TRAINING" ||
+                          statusKaryawanAktif === "PKWT") && (
                           <div className="acc-box">
                             <span className="acc-label">
                               Persetujuan Kontrak

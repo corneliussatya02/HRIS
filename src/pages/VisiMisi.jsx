@@ -13,7 +13,9 @@ import {
 } from "../utils/visimisiApi";
 import "./VisiMisi.css";
 
-const MAKS_KARAKTER = 5000;
+const MAKS_KARAKTER = 1000;
+const MIN_KARAKTER_VISI_MISI = 100;
+const MIN_KARAKTER_NILAI = 50;
 
 const ALLOWED_EDIT_ROLES = [
   "admin",
@@ -177,8 +179,70 @@ export default function VisiMisi({ currentUser: currentUserProp }) {
   };
 
   const handleSaveEdit = async () => {
-    if (bolehU && !draftVisi.trim()) {
-      setError("Visi tidak boleh kosong");
+    if (bolehU) {
+      const visiTrimmed = draftVisi.trim();
+      if (!visiTrimmed) {
+        setError("Visi tidak boleh kosong");
+        return;
+      }
+      if (visiTrimmed.length < MIN_KARAKTER_VISI_MISI) {
+        setError(`Visi minimal ${MIN_KARAKTER_VISI_MISI} karakter.`);
+        return;
+      }
+
+      for (let i = 0; i < draftMisi.length; i += 1) {
+        const item = draftMisi[i];
+        const asli = misiItems.find((m) => m.id === item.id);
+        const misiTrimmed = String(item.title || "").trim();
+        if (asli && item.title !== asli.title) {
+          if (!misiTrimmed) {
+            setError(`Misi nomor ${formatNomorMisi(i)} tidak boleh kosong.`);
+            return;
+          }
+          if (misiTrimmed.length < MIN_KARAKTER_VISI_MISI) {
+            setError(
+              `Misi nomor ${formatNomorMisi(i)} minimal ${MIN_KARAKTER_VISI_MISI}.`,
+            );
+            return;
+          }
+        }
+      }
+
+      for (let i = 0; i < draftNilai.length; i += 1) {
+        const item = draftNilai[i];
+        const asli = nilaiItems.find((n) => n.id === item.id);
+        const judulTrimmed = String(item.title || "").trim();
+        const deskripsiTrimmed = String(item.description || "").trim();
+        const adaPerubahan =
+          asli &&
+          (item.title !== asli.title || item.description !== asli.description);
+
+        if (adaPerubahan) {
+          if (!judulTrimmed || !deskripsiTrimmed) {
+            setError(`Minimal Deskripsi Nilai I–CARE (${item.code}).`);
+            return;
+          }
+          if (
+            judulTrimmed.length < MIN_KARAKTER_NILAI ||
+            deskripsiTrimmed.length < MIN_KARAKTER_NILAI
+          ) {
+            setError(
+              `Deskripsi Nilai I–CARE (${item.code}) minimal ${MIN_KARAKTER_NILAI} karakter.`,
+            );
+            return;
+          }
+        }
+      }
+    }
+
+    if (
+      bolehC &&
+      misiBaru.trim() &&
+      misiBaru.trim().length < MIN_KARAKTER_VISI_MISI
+    ) {
+      setError(
+        `Misi baru minimal ${MIN_KARAKTER_VISI_MISI} karakter (saat ini ${misiBaru.trim().length} karakter).`,
+      );
       return;
     }
 
@@ -186,7 +250,6 @@ export default function VisiMisi({ currentUser: currentUserProp }) {
       if (bolehU && draftVisi !== visi) {
         await ubahVisi(draftVisi.trim());
       }
-
       if (bolehU) {
         for (const item of draftMisi) {
           const asli = misiItems.find((m) => m.id === item.id);
@@ -195,11 +258,6 @@ export default function VisiMisi({ currentUser: currentUserProp }) {
           }
         }
       }
-
-      // if (bolehC && misiBaru.trim()) {
-      //   await tambahMisi(misiBaru.trim(), null);
-      // }
-
       if (bolehU) {
         for (const item of draftNilai) {
           const asli = nilaiItems.find((n) => n.id === item.id);
