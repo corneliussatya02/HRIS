@@ -196,9 +196,9 @@ export default function VisiMisi({ currentUser: currentUserProp }) {
         }
       }
 
-      if (bolehC && misiBaru.trim()) {
-        await tambahMisi(misiBaru.trim(), null);
-      }
+      // if (bolehC && misiBaru.trim()) {
+      //   await tambahMisi(misiBaru.trim(), null);
+      // }
 
       if (bolehU) {
         for (const item of draftNilai) {
@@ -308,7 +308,7 @@ export default function VisiMisi({ currentUser: currentUserProp }) {
               </div>
             ))}
 
-            {isEditing && bolehC && (
+            {/* {isEditing && bolehC && (
               <div className="vm-edit-group">
                 <textarea
                   className="vm-edit-textarea"
@@ -320,7 +320,7 @@ export default function VisiMisi({ currentUser: currentUserProp }) {
                   onChange={(e) => setMisiBaru(e.target.value)}
                 />
               </div>
-            )}
+            )} */}
           </div>
         </Card>
       </section>

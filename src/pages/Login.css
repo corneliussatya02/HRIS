@@ -105,7 +105,7 @@
   margin-bottom: 0;
 }
 
-.forgot-password-btn {
+/* .forgot-password-btn {
   background: none;
   border: none;
   padding: 0;
@@ -117,7 +117,7 @@
 
 .forgot-password-btn:hover {
   color: #1b2a59;
-}
+} */
 
 .form-input {
   width: 100%;

@@ -104,19 +104,16 @@ function toCutiIzinRow(k) {
     statusType: status.toLowerCase(),
   };
 }
-
 function normalizeCutiIzin(result) {
   const list = Array.isArray(result) ? result : (result?.content ?? []);
   const total = Array.isArray(result)
     ? result.length
     : (result?.page?.totalElements ?? list.length);
-
   return {
     rows: list.map(toCutiIzinRow),
     total,
   };
 }
-
 function toAgendaKontrak(k) {
   const [, bln, tgl] = (k.akhirKontrak ?? "").split("-");
   const sisa = k.sisaHari ?? 0;
@@ -139,7 +136,6 @@ export default function Dashboard() {
   const { currentUser, token, logout } = useAuth() || {};
   const { searchQuery } = useGlobalSearch();
   const role = currentUser?.role;
-
   const [stats, setStats] = useState(() => buildDefaultStats());
   const [agendas, setAgendas] = useState([]);
   const [agendaMonth, setAgendaMonth] = useState("");

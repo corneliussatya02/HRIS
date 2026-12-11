@@ -10,7 +10,6 @@ import {
 } from "../utils/konditeAPI";
 import { ambilKriteriaKondite } from "../utils/masterApi";
 import { ambilKaryawan } from "../utils/karyawanApi";
-import * as pelamarApi from "../utils/pelamarApi";
 import { formatPersen } from "../utils/format";
 import "./Dashboard.css";
 import "./Kondite.css";
@@ -23,10 +22,6 @@ const EMPTY_PAGEABLE = {
 };
 
 const MAX_CATATAN_LENGTH = 255;
-
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function ekstrakPesanError(err, fallback = "Terjadi kesalahan pada server.") {
   const data = err?.response?.data;
@@ -42,6 +37,15 @@ function ekstrakPesanError(err, fallback = "Terjadi kesalahan pada server.") {
   return err?.message || fallback;
 }
 
+function formatDibuatPada(item) {
+  const v = item?.dibuatPada;
+  if (!v) return "";
+  const [tgl, jam = ""] = String(v).split("T");
+  const [y, m, d] = tgl.split("-");
+  if (!y || !m || !d) return "";
+  return `${d}/${m}/${y}${jam ? ` ${jam.slice(0, 5)}` : ""}`;
+}
+
 function ambilPosisiKaryawan(k) {
   return (
     k?.posisiNama ||
@@ -51,22 +55,6 @@ function ambilPosisiKaryawan(k) {
     k?.unitNama ||
     " "
   );
-}
-
-async function muatDataPelamar() {
-  const fn =
-    pelamarApi.ambilPelamar ||
-    pelamarApi.getPelamar ||
-    pelamarApi.ambilDaftarPelamar ||
-    null;
-  if (typeof fn !== "function") return [];
-
-  const res = await fn({ page: 1, size: 100 });
-  if (Array.isArray(res?.content)) return res.content;
-  if (Array.isArray(res?.payload?.content)) return res.payload.content;
-  if (Array.isArray(res?.payload)) return res.payload;
-  if (Array.isArray(res)) return res;
-  return [];
 }
 
 export default function Kondite() {
@@ -79,11 +67,9 @@ export default function Kondite() {
   const [filters, setFilters] = useState({
     page: 1,
     size: 10,
-    sortBy: "periodeAwal",
+    sortBy: "dibuatPada",
     direction: "DESC",
     search: "",
-    periodeDari: "",
-    periodeSampai: "",
   });
 
   const [karyawanList, setKaryawanList] = useState([]);
@@ -92,12 +78,8 @@ export default function Kondite() {
   const [karyawan, setKaryawan] = useState(null);
   const [riwayatKaryawan, setRiwayatKaryawan] = useState([]);
 
-  const [pelamarList, setPelamarList] = useState([]);
-
   const [editingId, setEditingId] = useState(null);
   const [kriteriaList, setKriteriaList] = useState([]);
-  const [periodeAwal, setPeriodeAwal] = useState(todayISO());
-  const [periodeAkhir, setPeriodeAkhir] = useState(todayISO());
   const [catatanUmum, setCatatanUmum] = useState("");
   const [scores, setScores] = useState({});
 
@@ -116,10 +98,9 @@ export default function Kondite() {
 
     async function loadMaster() {
       try {
-        const [kriteriaData, karyawanData, pelamarData] = await Promise.all([
+        const [kriteriaData, karyawanData] = await Promise.all([
           ambilKriteriaKondite(),
           ambilKaryawan({ status: ["PKWT", "KARTAP"], page: 1, size: 100 }),
-          muatDataPelamar().catch(() => []),
         ]);
         if (!active) return;
 
@@ -134,8 +115,6 @@ export default function Kondite() {
             ? karyawanData
             : [];
         setKaryawanList(items);
-
-        setPelamarList(Array.isArray(pelamarData) ? pelamarData : []);
       } catch (err) {
         if (!active) return;
         setFormError(
@@ -199,7 +178,6 @@ export default function Kondite() {
     };
   }, [karyawan]);
 
-  // Muat detail kondite saat baris/riwayat diklik
   useEffect(() => {
     let active = true;
     if (!selectedDetailId) {
@@ -293,8 +271,6 @@ export default function Kondite() {
     setKaryawan(null);
     setKaryawanQuery("");
     setShowDropdown(false);
-    setPeriodeAwal(todayISO());
-    setPeriodeAkhir(todayISO());
     setCatatanUmum("");
     setScores({});
     setFormError("");
@@ -325,11 +301,9 @@ export default function Kondite() {
         nik: r.karyawanNik,
         nama: r.karyawanNama,
         posisiNama: posisi,
-        status: r.status || cocok?.status || " ",
+        statusKaryawan: cocok?.statusKaryawan || "",
       });
       setKaryawanQuery(`${r.karyawanNik} - ${r.karyawanNama}`);
-      setPeriodeAwal(r.periodeAwal || todayISO());
-      setPeriodeAkhir(r.periodeAkhir || todayISO());
       setCatatanUmum(String(r.catatan ?? "").slice(0, MAX_CATATAN_LENGTH));
       setScores(mappedScores);
       setSelectedDetailId(r.id);
@@ -378,14 +352,6 @@ export default function Kondite() {
     }));
   }
 
-  function handleFilterChange(key, value) {
-    setFilters((prev) => ({
-      ...prev,
-      page: 1,
-      [key]: value,
-    }));
-  }
-
   async function handleSubmitKondite(e) {
     e.preventDefault();
     setFormError("");
@@ -425,8 +391,6 @@ export default function Kondite() {
       } else {
         const createdDetail = await tambahKondite({
           karyawanId: Number(karyawan.id),
-          periodeAwal: periodeAwal || todayISO(),
-          periodeAkhir: periodeAkhir || periodeAwal || todayISO(),
           catatan: catatanPayload,
           nilai: nilaiPayload,
         });
@@ -449,6 +413,8 @@ export default function Kondite() {
       setSubmitting(false);
     }
   }
+
+  const tanggalDetail = formatDibuatPada(detailData?.ringkasan) || "-";
 
   return (
     <div className="kondite-page">
@@ -511,7 +477,7 @@ export default function Kondite() {
                               nik: k.nik,
                               nama: k.nama,
                               posisiNama: posisi,
-                              status: k.status || "",
+                              statusKaryawan: k.statusKaryawan || "",
                             });
                             setKaryawanQuery(`${k.nik} - ${k.nama}`);
                             setShowDropdown(false);
@@ -519,7 +485,7 @@ export default function Kondite() {
                         >
                           <strong>{k.nama}</strong>
                           <span>
-                            {k.nik} - Posisi: {posisi} {k.status || " "}
+                            {k.nik} - Posisi: {posisi} {k.statusKaryawan || " "}
                           </span>
                         </button>
                       );
@@ -534,7 +500,7 @@ export default function Kondite() {
                 <strong>{karyawan.nama}</strong>
                 <span>
                   NIK: {karyawan.nik} - Posisi: {karyawan.posisiNama || " "}{" "}
-                  {karyawan.status || " "}
+                  {karyawan.statusKaryawan || " "}
                 </span>
               </div>
             )}
@@ -552,6 +518,7 @@ export default function Kondite() {
             </div>
 
             {kriteriaList.map((kriteria, idx) => {
+              const minAllowed = Number(kriteria.nilaiMin) || 1;
               const maxAllowed = Math.min(Number(kriteria.nilaiMaks) || 10, 10);
               const val = scores[kriteria.id] ?? "";
 
@@ -567,7 +534,7 @@ export default function Kondite() {
                       inputMode="numeric"
                       pattern="[0-9]*"
                       maxLength={2}
-                      placeholder={`0–${maxAllowed}`}
+                      placeholder={`${minAllowed}–${maxAllowed}`}
                       value={val}
                       onChange={(e) =>
                         handleScoreInput(
@@ -672,10 +639,7 @@ export default function Kondite() {
                       ? ambilPosisiKaryawan(detailData.ringkasan)
                       : karyawan?.posisiNama || " "}
                   </span>
-                  <span>
-                    Periode: {detailData.ringkasan?.periodeAwal} s/d{" "}
-                    {detailData.ringkasan?.periodeAkhir}
-                  </span>
+                  <span>Tanggal Dibuat: {tanggalDetail}</span>
                   <span className="kondite-score-pill">
                     {formatPersen(detailData.ringkasan?.persentase)} (
                     {detailData.ringkasan?.totalSkor}/
@@ -743,7 +707,7 @@ export default function Kondite() {
             <div className="kondite-history-head">
               <span>NIK</span>
               <span>NAMA KARYAWAN</span>
-              <span>PERIODE</span>
+              <span>TANGGAL DIBUAT</span>
               <span>SKOR</span>
               <span>CATATAN</span>
             </div>
@@ -762,7 +726,7 @@ export default function Kondite() {
                   <span className="kondite-muted">{item.karyawanNik}</span>
                   <strong>{item.karyawanNama}</strong>
                   <span className="kondite-muted">
-                    {item.periodeAwal} s/d {item.periodeAkhir}
+                    {formatDibuatPada(item) || "-"}
                   </span>
                   <span className="kondite-score-pill">
                     {formatPersen(item.persentase)} ({item.totalSkor}/
@@ -794,8 +758,8 @@ export default function Kondite() {
                 setFilters((prev) => ({ ...prev, page: 1, sortBy, direction }));
               }}
             >
-              <option value="periodeAwal:DESC">Periode Awal Terbaru</option>
-              <option value="periodeAwal:ASC">Periode Awal Terlama</option>
+              <option value="dibuatPada:DESC">Tanggal Dibuat Terbaru</option>
+              <option value="dibuatPada:ASC">Tanggal Dibuat Terlama</option>
               <option value="persentase:DESC">Persentase Tertinggi</option>
               <option value="persentase:ASC">Persentase Terendah</option>
               <option value="karyawanNama:ASC">Nama (A-Z)</option>
@@ -813,7 +777,7 @@ export default function Kondite() {
           <div className="kondite-history-head">
             <span>NIK</span>
             <span>NAMA KARYAWAN</span>
-            <span>PERIODE</span>
+            <span>TANGGAL DIBUAT</span>
             <span>PERSENTASE</span>
             <span>CATATAN</span>
           </div>
@@ -832,7 +796,7 @@ export default function Kondite() {
                 <span className="kondite-muted">{item.karyawanNik}</span>
                 <strong>{item.karyawanNama}</strong>
                 <span className="kondite-muted">
-                  {item.periodeAwal} – {item.periodeAkhir}
+                  {formatDibuatPada(item) || "-"}
                 </span>
                 <span className="kondite-score-pill">
                   {formatPersen(item.persentase)}

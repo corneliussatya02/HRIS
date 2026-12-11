@@ -31,9 +31,9 @@ export default function Login() {
     setShowPassword((prev) => !prev);
   }
 
-  function handleForgotPassword() {
-    alert("Silahkan Hubungi Admin HRIS.");
-  }
+  // function handleForgotPassword() {
+  //   alert("Silahkan Hubungi Admin HRIS.");
+  // }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -103,13 +103,13 @@ export default function Login() {
           <div className="form-group">
             <div className="password-header">
               <label className="form-label">Kata Sandi</label>
-              <button
+              {/* <button
                 type="button"
                 onClick={handleForgotPassword}
                 className="forgot-password-btn"
               >
                 Lupa Sandi?
-              </button>
+              </button> */}
             </div>
 
             <div className="password-wrapper">
