@@ -53,8 +53,28 @@ function ambilPosisiKaryawan(k) {
     k?.jabatanNama ||
     k?.jabatan ||
     k?.unitNama ||
-    " "
+    ""
   );
+}
+
+function ambilInisial(nama) {
+  if (!nama || typeof nama !== "string") return "--";
+
+  const kataBersih = nama
+    .replace(/\b(dr|prof|ir|hj|h|ns|apt|s\.?\w+|m\.?\w+)\b\.?/gi, " ")
+    .replace(/[^a-zA-Z\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (kataBersih.length === 0) return "--";
+  if (kataBersih.length === 1) {
+    return kataBersih[0].slice(0, 2).toUpperCase();
+  }
+
+  return (
+    kataBersih[0][0] + kataBersih[kataBersih.length - 1][0]
+  ).toUpperCase();
 }
 
 export default function Kondite() {
@@ -285,10 +305,7 @@ export default function Kondite() {
       const cocok = karyawanList.find(
         (item) => String(item.id) === String(r.karyawanId),
       );
-      const posisi =
-        ambilPosisiKaryawan(r) !== " "
-          ? ambilPosisiKaryawan(r)
-          : ambilPosisiKaryawan(cocok);
+      const posisi = ambilPosisiKaryawan(r) || ambilPosisiKaryawan(cocok);
 
       const mappedScores = {};
       for (const b of detail?.butir || []) {
@@ -485,7 +502,9 @@ export default function Kondite() {
                         >
                           <strong>{k.nama}</strong>
                           <span>
-                            {k.nik} - Posisi: {posisi} {k.statusKaryawan || " "}
+                            {k.nik}
+                            {posisi ? ` - Posisi: ${posisi}` : ""}
+                            {k.statusKaryawan ? ` ${k.statusKaryawan}` : ""}
                           </span>
                         </button>
                       );
@@ -497,11 +516,21 @@ export default function Kondite() {
 
             {karyawan && (
               <div className="kondite-selected-info">
-                <strong>{karyawan.nama}</strong>
-                <span>
-                  NIK: {karyawan.nik} - Posisi: {karyawan.posisiNama || " "}{" "}
-                  {karyawan.statusKaryawan || " "}
+                <span className="kondite-avatar-circle" aria-hidden="true">
+                  {ambilInisial(karyawan.nama)}
                 </span>
+                <div className="kondite-selected-meta">
+                  <strong>{karyawan.nama}</strong>
+                  <span>
+                    NIK: {karyawan.nik}
+                    {karyawan.posisiNama
+                      ? ` - Posisi: ${karyawan.posisiNama}`
+                      : ""}
+                    {karyawan.statusKaryawan
+                      ? ` ${karyawan.statusKaryawan}`
+                      : ""}
+                  </span>
+                </div>
               </div>
             )}
           </div>
@@ -635,9 +664,9 @@ export default function Kondite() {
                   <span>NIK: {detailData.ringkasan?.karyawanNik}</span>
                   <span>
                     Posisi:{" "}
-                    {ambilPosisiKaryawan(detailData.ringkasan) !== " "
-                      ? ambilPosisiKaryawan(detailData.ringkasan)
-                      : karyawan?.posisiNama || " "}
+                    {ambilPosisiKaryawan(detailData.ringkasan) ||
+                      karyawan?.posisiNama ||
+                      "-"}
                   </span>
                   <span>Tanggal Dibuat: {tanggalDetail}</span>
                   <span className="kondite-score-pill">

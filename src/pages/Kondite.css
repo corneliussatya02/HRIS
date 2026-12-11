@@ -6,7 +6,7 @@
 
 .kondite-header-title h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 20px;
   font-weight: 700;
   color: #111827;
 }
@@ -20,7 +20,7 @@
 .kondite-alert {
   padding: 10px 14px;
   border-radius: 6px;
-  font-size: 0.875rem;
+  font-size: 14px;
 }
 
 .kondite-alert.error {
@@ -37,7 +37,7 @@
 
 .kondite-selector-box {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 14px;
   flex-wrap: wrap;
   padding: 14px 16px;
@@ -56,7 +56,7 @@
 }
 
 .kondite-search-wrap label {
-  font-size: 0.7rem;
+  font-size: 12px;
   font-weight: 600;
   color: #4b5563;
 }
@@ -68,7 +68,7 @@
   border-radius: 6px;
   background: #ffffff;
   color: #111827;
-  font-size: 0.7rem;
+  font-size: 12px;
 }
 
 .kondite-search-wrap input:focus {
@@ -100,7 +100,7 @@
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .kondite-search-option:last-child {
@@ -112,40 +112,62 @@
 }
 
 .kondite-search-option strong {
-  font-size: 0.86rem;
+  font-size: 13px;
   color: #111827;
 }
 
 .kondite-search-option span {
-  font-size: 0.76rem;
+  font-size: 12px;
   color: #6b7280;
 }
 
 .kondite-search-empty {
   padding: 12px;
-  font-size: 0.82rem;
+  font-size: 13px;
   color: #6b7280;
   text-align: center;
 }
 
 .kondite-selected-info {
   display: flex;
-  flex-direction: column;
-  padding-left: 12px;
+  align-items: center;
+  gap: 12px;
+  padding-left: 14px;
   border-left: 1px solid #e5e7eb;
-  font-size: 0.82rem;
+  font-size: 13px;
+}
+
+.kondite-selected-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .kondite-selected-info strong {
   color: #111827;
-  font-size: 0.9rem;
+  font-size: 13px;
 }
 
 .kondite-selected-info span {
-  color: #6b7280;
+  color: #868990;
 }
 
-/* Tabel Kriteria */
+.kondite-avatar-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #0d2342;
+  /* color: #ffffff; */
+  font-size: 13px;
+  font-weight: 700;
+  /* letter-spacing: 0.04em; */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* flex-shrink: 0; */
+  user-select: none;
+}
+
 .kondite-table-card {
   border: 1px solid #e5e7eb;
   border-radius: 8px;
@@ -155,7 +177,7 @@
 
 .kondite-table-section-title {
   padding: 12px 16px;
-  font-size: 0.92rem;
+  font-size: 13px;
   font-weight: 700;
   color: #111827;
   border-bottom: 1px solid #e5e7eb;
@@ -169,7 +191,7 @@
   padding: 9px 16px;
   background: #f3f4f6;
   border-bottom: 1px solid #e5e7eb;
-  font-size: 0.72rem;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #6b7280;
@@ -198,14 +220,14 @@
 }
 
 .kondite-no {
-  font-size: 0.82rem;
+  font-size: 13px;
   font-weight: 600;
   color: #9ca3af;
   font-variant-numeric: tabular-nums;
 }
 
 .kondite-aspek {
-  font-size: 0.88rem;
+  font-size: 13px;
   font-weight: 500;
   color: #1f2937;
 }
@@ -224,7 +246,7 @@
   border-radius: 8px;
   background: #ffffff;
   color: #0d2342;
-  font-size: 0.65rem;
+  font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -238,6 +260,7 @@
   outline: none;
   border-color: #0d2342;
 }
+
 .kondite-skor-number::-webkit-outer-spin-button,
 .kondite-skor-number::-webkit-inner-spin-button {
   -webkit-appearance: none;
@@ -270,7 +293,7 @@
 }
 
 .kondite-total-box small {
-  font-size: 0.68rem;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: #6b7280;
@@ -283,7 +306,7 @@
 }
 
 .kondite-total-value strong {
-  font-size: 1.75rem;
+  font-size: 20px;
   font-weight: 800;
   color: #0d2342;
   line-height: 1;
@@ -291,12 +314,12 @@
 }
 
 .kondite-total-value span {
-  font-size: 0.82rem;
+  font-size: 13px;
   color: #6b7280;
 }
 
 .kondite-total-pct {
-  font-size: 0.85rem;
+  font-size: 13px;
   font-weight: 700;
   color: #15803d;
   font-variant-numeric: tabular-nums;
@@ -309,7 +332,7 @@
 }
 
 .kondite-catatan-area label {
-  font-size: 0.85rem;
+  font-size: 13px;
   font-weight: 600;
   color: #111827;
 }
@@ -320,7 +343,7 @@
   border: 1px solid #d1d5db;
   border-radius: 6px;
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 13px;
   color: #111827;
   resize: vertical;
   box-sizing: border-box;
@@ -329,6 +352,7 @@
 .kondite-submit-row {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
 }
 
 .kondite-btn-save {
@@ -338,7 +362,7 @@
   border-radius: 6px;
   background: #0d2342;
   color: #ffffff;
-  font-size: 0.82rem;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -359,7 +383,7 @@
 
 .kondite-rekap-top h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 15px;
   font-weight: 700;
   color: #111827;
 }
@@ -379,7 +403,7 @@
   border-radius: 6px;
   background: #ffffff;
   color: #111827;
-  font-size: 0.8rem;
+  font-size: 13px;
 }
 
 .kondite-history-head,
@@ -394,7 +418,7 @@
 .kondite-history-head {
   background: #f3f4f6;
   border-bottom: 1px solid #e5e7eb;
-  font-size: 0.72rem;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #6b7280;
@@ -402,7 +426,7 @@
 
 .kondite-history-row {
   border-bottom: 1px solid #f1f5f9;
-  font-size: 0.84rem;
+  font-size: 13px;
 }
 
 .kondite-history-row:last-child {
@@ -411,6 +435,7 @@
 
 .kondite-muted {
   color: #6b7280;
+  text-align: justify;
 }
 
 .kondite-score-pill {
@@ -419,7 +444,7 @@
   border-radius: 4px;
   background: #dcfce7;
   color: #15803d;
-  font-size: 0.76rem;
+  font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   width: fit-content;
@@ -428,7 +453,7 @@
 .kondite-empty {
   padding: 18px;
   text-align: center;
-  font-size: 0.85rem;
+  font-size: 13px;
   color: #6b7280;
 }
 
@@ -438,7 +463,7 @@
   justify-content: space-between;
   gap: 12px;
   margin-top: 12px;
-  font-size: 0.8rem;
+  font-size: 13px;
   color: #4b5563;
 }
 
@@ -454,7 +479,7 @@
   border-radius: 6px;
   background: #ffffff;
   color: #111827;
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -463,6 +488,7 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
 .kondite-nik-row {
   display: flex;
   flex-direction: column;
@@ -471,7 +497,7 @@
 }
 
 .kondite-nik-row label {
-  font-size: 0.78rem;
+  font-size: 12px;
   font-weight: 600;
   color: #4b5563;
 }
@@ -489,7 +515,7 @@
   border-radius: 6px;
   background: #ffffff;
   color: #111827;
-  font-size: 0.875rem;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   min-width: 220px;
 }
@@ -499,12 +525,6 @@
   border-color: #0d2342;
 }
 
-.kondite-submit-row {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
 .kondite-btn-cancel {
   height: 36px;
   padding: 0 16px;
@@ -512,7 +532,7 @@
   border-radius: 6px;
   background: #ffffff;
   color: #374151;
-  font-size: 0.82rem;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -524,7 +544,7 @@
   border-radius: 6px;
   background: #b91c1c;
   color: #ffffff;
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -540,7 +560,7 @@
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
-  font-size: 0.85rem;
+  font-size: 13px;
   color: #374151;
 }
 
@@ -549,7 +569,7 @@
   border-radius: 6px;
   background: #f9fafb;
   border: 1px solid #e5e7eb;
-  font-size: 0.85rem;
+  font-size: 13px;
   color: #1f2937;
 }
 

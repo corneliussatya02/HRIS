@@ -5,6 +5,26 @@ import { getMenusByRole, ROLE_LABELS } from "../utils/rbac";
 import logoRspr from "../assets/Logo2.png";
 import "./MainLayout.css";
 
+function ambilInisial(nama) {
+  if (!nama || typeof nama !== "string") return "U";
+
+  const kataBersih = nama
+    .replace(/\b(dr|prof|ir|hj|h|ns|apt|s\.?\w+|m\.?\w+)\b\.?/gi, " ")
+    .replace(/[^a-zA-Z\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (kataBersih.length === 0) return "U";
+  if (kataBersih.length === 1) {
+    return kataBersih[0].slice(0, 2).toUpperCase();
+  }
+
+  return (
+    kataBersih[0][0] + kataBersih[kataBersih.length - 1][0]
+  ).toUpperCase();
+}
+
 export default function MainLayout({
   children,
   searchValue = "",
@@ -28,10 +48,13 @@ export default function MainLayout({
       setLocalSearch(val);
     }
   };
+
   const handleLogout = () => {
     if (logout) logout();
     navigate("/login", { replace: true });
   };
+
+  const displayName = currentUser?.nama || "Niko";
   const displayRole =
     ROLE_LABELS[currentUser?.role] || currentUser?.role || "ADMIN";
 
@@ -94,10 +117,12 @@ export default function MainLayout({
             />
             <div className="rspr-profile">
               <div className="rspr-profile-text">
-                <strong>{currentUser?.nama || "Niko"}</strong>
+                <strong>{displayName}</strong>
                 <span>{displayRole}</span>
               </div>
-              <div className="rspr-avatar" aria-hidden="true" />
+              <div className="rspr-avatar" aria-hidden="true">
+                {ambilInisial(displayName)}
+              </div>
             </div>
           </div>
         </header>
