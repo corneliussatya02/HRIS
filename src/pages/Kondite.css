@@ -356,20 +356,26 @@
 }
 
 .kondite-btn-save {
-  height: 36px;
-  padding: 0 20px;
-  border: none;
-  border-radius: 6px;
-  background: #0d2342;
-  color: #ffffff;
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #1b2a59;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
+  transition: border-color 0.15s ease;
 }
 
 .kondite-btn-save:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.kondite-btn-save:hover {
+  border-color: #1b2a59;
 }
 
 .kondite-rekap-top {

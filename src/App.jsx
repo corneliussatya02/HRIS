@@ -6,6 +6,7 @@ import Dashboard from "./pages/Dashboard";
 import Karyawan from "./pages/Karyawan";
 import Kondite from "./pages/Kondite";
 import PengaturanAkun from "./pages/PengaturanAkun";
+import Profile from "./pages/Profile";
 import VisiMisi from "./pages/VisiMisi";
 import Rekrutmen from "./pages/Rekrutmen";
 import Login from "./pages/Login";
@@ -100,6 +101,14 @@ export default function App() {
             element={
               <LayoutRoute searchPlaceholder="Cari Kondite / NIK Karyawan...">
                 <Kondite />
+              </LayoutRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <LayoutRoute showSearch={false}>
+                <Profile />
               </LayoutRoute>
             }
           />

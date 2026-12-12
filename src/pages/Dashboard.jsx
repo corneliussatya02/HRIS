@@ -164,7 +164,6 @@ export default function Dashboard() {
         setAgendaLoading(false);
         return;
       }
-
       if (activeControllerRef.current) {
         activeControllerRef.current.abort();
       }
@@ -177,7 +176,6 @@ export default function Dashboard() {
         setAgendaLoading(true);
         setError("");
       }
-
       const ringkasanPromise = (async () => {
         try {
           const res = await api.get("/api/dashboard/ringkasan", {
@@ -193,7 +191,6 @@ export default function Dashboard() {
             }
             throw new Error(errMsg);
           }
-
           const normalized = normalizeDashboardPayload(data);
           if (!controller.signal.aborted) {
             setStats(normalized.stats);
@@ -208,12 +205,10 @@ export default function Dashboard() {
             err.response?.data,
             err.message || "Tidak dapat mengambil data ringkasan.",
           );
-
           if (status === 401) {
             redirectToLogin();
             return;
           }
-
           setError(errMsg);
         } finally {
           if (!controller.signal.aborted) {
@@ -408,7 +403,6 @@ export default function Dashboard() {
                 </div>
               )}
             </div>
-
             {!cutiIzinLoading && remainingCutiIzin > 0 && (
               <button
                 type="button"

@@ -124,6 +124,7 @@ export function AuthProvider({ children }) {
         hakAkses: payload.hakAkses || [],
         tipe: payload.tipe || "Bearer",
         kadaluarsa: payload.kadaluarsa || null,
+        fotoUrl: payload.fotoUrl || null,
         rememberMe: Boolean(rememberMe),
       };
 
@@ -159,6 +160,16 @@ export function AuthProvider({ children }) {
     setToken(null);
   };
 
+  const updateCurrentUser = (partialData) => {
+    setCurrentUser((prev) => {
+      if (!prev || !partialData) return prev;
+      return {
+        ...prev,
+        ...partialData,
+      };
+    });
+  };
+
   const getDefaultRouteByRole = (role) => {
     if (!role) return "/login";
 
@@ -185,6 +196,7 @@ export function AuthProvider({ children }) {
         token,
         login,
         logout,
+        updateCurrentUser,
         getDefaultRouteByRole,
       }}
     >

@@ -413,7 +413,7 @@ export default function Kondite() {
         });
         setDetailData(createdDetail);
         setSelectedDetailId(createdDetail?.ringkasan?.id ?? null);
-        setFormSuccess("Kondite berhasil disimpan.");
+        setFormSuccess("Berhasil disimpan.");
         setCatatanUmum("");
         setScores({});
       }
@@ -612,7 +612,7 @@ export default function Kondite() {
                     disabled={submitting}
                     className="kondite-btn-cancel"
                   >
-                    Batal Ubah
+                    Batal
                   </button>
                 )}
                 <button
@@ -623,7 +623,7 @@ export default function Kondite() {
                   {submitting
                     ? "Menyimpan..."
                     : isEditMode
-                      ? "Simpan Perubahan"
+                      ? "Simpan"
                       : "Simpan"}
                 </button>
               </div>

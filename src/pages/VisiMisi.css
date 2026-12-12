@@ -202,8 +202,6 @@
   gap: 8px;
   width: 100%;
 }
-
-/* Disamakan persis dengan box input title I-CARE */
 .vm-edit-input,
 .vm-edit-textarea {
   display: block;

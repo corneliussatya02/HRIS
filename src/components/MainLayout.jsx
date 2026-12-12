@@ -54,9 +54,17 @@ export default function MainLayout({
     navigate("/login", { replace: true });
   };
 
-  const displayName = currentUser?.nama || "Niko";
+  const handleOpenProfile = () => {
+    navigate("/profile");
+  };
+
+  const displayName = currentUser?.nama || currentUser?.username || "Pengguna";
   const displayRole =
-    ROLE_LABELS[currentUser?.role] || currentUser?.role || "ADMIN";
+    ROLE_LABELS[currentUser?.role] || currentUser?.role || "USER";
+
+  const isProfileActive =
+    location.pathname === "/profile" ||
+    location.pathname.startsWith("/profile/");
 
   return (
     <div className="rspr-shell">
@@ -115,15 +123,29 @@ export default function MainLayout({
               className="rspr-notif-btn"
               aria-label="Notifikasi"
             />
-            <div className="rspr-profile">
+            <button
+              type="button"
+              className={`rspr-profile ${isProfileActive ? "is-active" : ""}`}
+              onClick={handleOpenProfile}
+              title="Buka Profil Saya"
+              aria-label="Buka Profil Saya"
+            >
               <div className="rspr-profile-text">
                 <strong>{displayName}</strong>
                 <span>{displayRole}</span>
               </div>
               <div className="rspr-avatar" aria-hidden="true">
-                {ambilInisial(displayName)}
+                {currentUser?.fotoUrl ? (
+                  <img
+                    src={currentUser.fotoUrl}
+                    alt={displayName}
+                    className="rspr-avatar-img"
+                  />
+                ) : (
+                  ambilInisial(displayName)
+                )}
               </div>
-            </div>
+            </button>
           </div>
         </header>
         <main className="rspr-content">{children}</main>

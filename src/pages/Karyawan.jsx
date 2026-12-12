@@ -15,7 +15,6 @@ import {
   ambilBlobCvPelamar,
   getPelamarIdDariKaryawan,
 } from "../utils/karyawanApi";
-import { unduhCv } from "../utils/pelamarApi";
 import { ambilKonditeKaryawan } from "../utils/konditeAPI";
 import { formatPersen } from "../utils/format";
 import { ambilPosisi } from "../utils/masterApi";
@@ -119,7 +118,6 @@ const Karyawan = () => {
     () => role === ROLES.KEPALA_SDM || role === ROLES.ADMIN,
     [role],
   );
-
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
@@ -370,7 +368,7 @@ const Karyawan = () => {
     if (statusTarget === "TRAINING" && kehadiranTarget === "CUTI") {
       setActionFeedback({
         type: "error",
-        text: "Status TRAINING hanya bisa IZIN dan tidak bisa CUTI.",
+        text: "Hanya bisa IZIN dan tidak bisa CUTI.",
       });
       return;
     }
@@ -498,7 +496,6 @@ const Karyawan = () => {
               toDateInputValue(detailData?.akhirKontrak) ||
               undefined,
       };
-
       if (targetStatus === "PKWT") {
         await accPkwt(selectedRowId, bodyAcc);
       } else if (targetStatus === "KARTAP") {
@@ -870,7 +867,6 @@ const Karyawan = () => {
                     )}
 
                     <hr className="detail-divider" />
-
                     <div className="detail-section">
                       <h4 className="section-heading">KONTAK</h4>
                       <div className="kontak-list">
@@ -952,6 +948,8 @@ const Karyawan = () => {
                         </div>
                       </div>
                     </div>
+
+                    <hr className="detail-divider" />
 
                     <div className="detail-section">
                       <h4 className="section-heading">INFORMASI KARYAWAN</h4>

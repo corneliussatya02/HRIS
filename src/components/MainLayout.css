@@ -44,32 +44,9 @@
 .rspr-brand-copy span {
   font-size: 13px;
   font-weight: 700;
-  /* color: #64748b; */
   color: #0f294a;
   text-align: left;
 }
-.rspr-avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: #0d2342;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  user-select: none;
-}
-/* 
-.rspr-brand-copy strong {
-  font-size: 12px;
-  font-weight: 700;
-  color: #0f294a;
-  margin-top: 2px;
-} */
 
 .rspr-nav {
   display: flex;
@@ -148,17 +125,6 @@
   gap: 16px;
 }
 
-/* .rspr-search {
-  display: flex;
-  align-items: center;
-  width: 280px;
-  max-width: 100%;
-  padding: 6px 12px;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-} */
-
 .rspr-topbar-right {
   display: flex;
   align-items: center;
@@ -173,16 +139,34 @@
 }
 
 .rspr-profile {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.rspr-profile:hover {
+  background-color: #f1f5f9;
+  border-color: #e2e8f0;
+}
+
+.rspr-profile.is-active {
+  background-color: #eef2f8;
+  border-color: #cbd5e1;
 }
 
 .rspr-profile-text {
   display: flex;
   flex-direction: column;
   text-align: right;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .rspr-profile-text strong {
@@ -197,11 +181,26 @@
 }
 
 .rspr-avatar {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background-color: #0f294a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  user-select: none;
+  overflow: hidden;
+}
+
+.rspr-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .rspr-content {
