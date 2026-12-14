@@ -5,11 +5,13 @@ import MainLayout from "./components/MainLayout";
 import Dashboard from "./pages/Dashboard";
 import Karyawan from "./pages/Karyawan";
 import Kondite from "./pages/Kondite";
-import PengaturanAkun from "./pages/PengaturanAkun";
 import Profile from "./pages/Profile";
 import VisiMisi from "./pages/VisiMisi";
 import Rekrutmen from "./pages/Rekrutmen";
 import Login from "./pages/Login";
+import MasterRole from "./pages/masterrole";
+import { useAuth } from "./context/AuthContext";
+import { canAccessPath, mapWewenangToRole } from "./utils/rbac";
 
 const SearchContext = createContext({
   searchQuery: "",
@@ -20,8 +22,20 @@ export function useGlobalSearch() {
   return useContext(SearchContext);
 }
 
-function LayoutRoute({ children, showSearch = true, searchPlaceholder }) {
+function LayoutRoute({ children, showSearch = true, searchPlaceholder, path }) {
   const { searchQuery, setSearchQuery } = useGlobalSearch();
+  const { currentUser, token } = useAuth();
+
+  const currentRole =
+    currentUser?.role ||
+    mapWewenangToRole(
+      currentUser?.wewenang || currentUser?.hakAkses || currentUser?.role_name,
+    );
+
+  // Jika sudah login dan role diketahui tetapi tidak punya akses ke path ini
+  if (token && path && currentRole && !canAccessPath(currentRole, path)) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   return (
     <ProtectedRoute>
@@ -34,15 +48,6 @@ function LayoutRoute({ children, showSearch = true, searchPlaceholder }) {
         {children}
       </MainLayout>
     </ProtectedRoute>
-  );
-}
-
-function MasterKaryawanPlaceholder() {
-  return (
-    <div>
-      <h1>Master Karyawan & Role</h1>
-      <p>Kelola akun pengguna dan hak akses role RS Panti Rapih.</p>
-    </div>
   );
 }
 
@@ -59,7 +64,10 @@ export default function App() {
           <Route
             path="/dashboard"
             element={
-              <LayoutRoute searchPlaceholder="Cari NIK / Nama Karyawan...">
+              <LayoutRoute
+                path="/dashboard"
+                searchPlaceholder="Cari NIK / Nama Karyawan..."
+              >
                 <Dashboard />
               </LayoutRoute>
             }
@@ -67,15 +75,18 @@ export default function App() {
           <Route
             path="/master-karyawan"
             element={
-              <LayoutRoute searchPlaceholder="Cari NIK / Nama / Role...">
-                <MasterKaryawanPlaceholder />
+              <LayoutRoute
+                path="/master-karyawan"
+                searchPlaceholder="Cari NIK / Nama / Role..."
+              >
+                <MasterRole />
               </LayoutRoute>
             }
           />
           <Route
             path="/visi-misi"
             element={
-              <LayoutRoute showSearch={false}>
+              <LayoutRoute path="/visi-misi" showSearch={false}>
                 <VisiMisi />
               </LayoutRoute>
             }
@@ -83,7 +94,10 @@ export default function App() {
           <Route
             path="/rekrutmen"
             element={
-              <LayoutRoute searchPlaceholder="Cari posisi atau kandidat...">
+              <LayoutRoute
+                path="/rekrutmen"
+                searchPlaceholder="Cari posisi atau kandidat..."
+              >
                 <Rekrutmen />
               </LayoutRoute>
             }
@@ -91,7 +105,10 @@ export default function App() {
           <Route
             path="/karyawan"
             element={
-              <LayoutRoute searchPlaceholder="Cari NIK / Nama Karyawan...">
+              <LayoutRoute
+                path="/karyawan"
+                searchPlaceholder="Cari NIK / Nama Karyawan..."
+              >
                 <Karyawan />
               </LayoutRoute>
             }
@@ -99,7 +116,10 @@ export default function App() {
           <Route
             path="/kondite-karyawan"
             element={
-              <LayoutRoute searchPlaceholder="Cari Kondite / NIK Karyawan...">
+              <LayoutRoute
+                path="/kondite-karyawan"
+                searchPlaceholder="Cari Kondite / NIK Karyawan..."
+              >
                 <Kondite />
               </LayoutRoute>
             }
@@ -107,16 +127,8 @@ export default function App() {
           <Route
             path="/profile"
             element={
-              <LayoutRoute showSearch={false}>
+              <LayoutRoute path="/profile" showSearch={false}>
                 <Profile />
-              </LayoutRoute>
-            }
-          />
-          <Route
-            path="/pengaturan-akun"
-            element={
-              <LayoutRoute showSearch={false}>
-                <PengaturanAkun />
               </LayoutRoute>
             }
           />

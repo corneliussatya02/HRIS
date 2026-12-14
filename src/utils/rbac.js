@@ -64,17 +64,6 @@ export const MENU_ITEMS = [
     path: "/master-karyawan",
     allowedRoles: [ROLES.ADMIN],
   },
-  {
-    id: "pengaturan-akun",
-    label: "Pengaturan Akun",
-    path: "/pengaturan-akun",
-    allowedRoles: [
-      ROLES.ADMIN,
-      ROLES.KEPALA_SDM,
-      ROLES.STAFF_REKRUITMEN,
-      ROLES.STAFF_KONDITE,
-    ],
-  },
 ];
 
 export function getMenusByRole(role) {
@@ -95,7 +84,7 @@ export function canAccessPath(role, pathname) {
   if (!matchedMenu) return true;
   return matchedMenu.allowedRoles.includes(role);
 }
-//api
+
 export function mapWewenangToRole(wewenang) {
   const list = Array.isArray(wewenang) ? wewenang : [wewenang];
   const normalized = list
@@ -116,4 +105,24 @@ export function mapWewenangToRole(wewenang) {
   }
 
   return null;
+}
+
+export function isAdminRole(role) {
+  return role === ROLES.ADMIN;
+}
+
+export function isAdminUser(userOrRole) {
+  if (!userOrRole) return false;
+  if (typeof userOrRole === "string") {
+    return (
+      userOrRole === ROLES.ADMIN ||
+      mapWewenangToRole(userOrRole) === ROLES.ADMIN
+    );
+  }
+  const resolvedRole =
+    userOrRole.role ||
+    mapWewenangToRole(
+      userOrRole.wewenang || userOrRole.roles || userOrRole.role_name,
+    );
+  return resolvedRole === ROLES.ADMIN;
 }
