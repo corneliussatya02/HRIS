@@ -253,38 +253,41 @@
 }
 
 .btn-batal {
-  padding: 9px 18px;
-  background-color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
-  font-size: 13px;
+  background-color: #ffffff;
+  color: #1b2a59;
+  font-size: 11px;
   font-weight: 600;
-  color: #475569;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 .btn-batal:hover {
-  background-color: #f1f5f9;
+  border-color: #183b69;
 }
 
 .btn-simpan {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 20px;
-  background-color: #0f294a;
-  border: 1px solid #0f294a;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
-  font-size: 13px;
+  background-color: #ffffff;
+  color: #1b2a59;
+  font-size: 11px;
   font-weight: 600;
-  color: #ffffff;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 .btn-simpan:hover {
-  background-color: #183b69;
+  border-color: #183b69;
 }
 
 .btn-simpan:disabled,

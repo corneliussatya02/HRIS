@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { ambilFotoProfil } from "../utils/profileApi";
 import { getMenusByRole, ROLE_LABELS } from "../utils/rbac";
 import logoRspr from "../assets/Logo2.png";
 import "./MainLayout.css";
@@ -36,6 +37,10 @@ export default function MainLayout({
   const location = useLocation();
   const { currentUser, logout } = useAuth() || {};
   const [localSearch, setLocalSearch] = useState("");
+  const [topbarFotoUrl, setTopbarFotoUrl] = useState(
+    currentUser?.fotoUrl || null,
+  );
+  const topbarBlobRef = useRef(null);
 
   const visibleMenus = getMenusByRole(currentUser?.role);
 
@@ -65,6 +70,61 @@ export default function MainLayout({
   const isProfileActive =
     location.pathname === "/profile" ||
     location.pathname.startsWith("/profile/");
+
+  useEffect(() => {
+    if (currentUser?.fotoUrl) {
+      if (
+        topbarBlobRef.current &&
+        topbarBlobRef.current.startsWith("blob:") &&
+        topbarBlobRef.current !== currentUser.fotoUrl
+      ) {
+        URL.revokeObjectURL(topbarBlobRef.current);
+        topbarBlobRef.current = null;
+      }
+      setTopbarFotoUrl(currentUser.fotoUrl);
+      return;
+    }
+
+    let aktif = true;
+    const muatFotoTopbar = async () => {
+      try {
+        const url = await ambilFotoProfil();
+        if (!aktif) {
+          if (url && url.startsWith("blob:")) URL.revokeObjectURL(url);
+          return;
+        }
+        if (
+          topbarBlobRef.current &&
+          topbarBlobRef.current.startsWith("blob:")
+        ) {
+          URL.revokeObjectURL(topbarBlobRef.current);
+        }
+        topbarBlobRef.current = url && url.startsWith("blob:") ? url : null;
+        setTopbarFotoUrl(url || null);
+      } catch {
+        setTopbarFotoUrl(null);
+      }
+    };
+
+    if (currentUser) {
+      muatFotoTopbar();
+    } else {
+      setTopbarFotoUrl(null);
+    }
+
+    return () => {
+      aktif = false;
+    };
+  }, [currentUser?.id, currentUser?.fotoUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (topbarBlobRef.current && topbarBlobRef.current.startsWith("blob:")) {
+        URL.revokeObjectURL(topbarBlobRef.current);
+        topbarBlobRef.current = null;
+      }
+    };
+  }, []);
 
   return (
     <div className="rspr-shell">
@@ -135,9 +195,9 @@ export default function MainLayout({
                 <span>{displayRole}</span>
               </div>
               <div className="rspr-avatar" aria-hidden="true">
-                {currentUser?.fotoUrl ? (
+                {topbarFotoUrl ? (
                   <img
-                    src={currentUser.fotoUrl}
+                    src={topbarFotoUrl}
                     alt={displayName}
                     className="rspr-avatar-img"
                   />

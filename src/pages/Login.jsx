@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getDefaultPathByRole } from "../utils/rbac";
 import logoRspr from "../assets/Logo2.png";
+import { Eye, EyeOff } from "lucide-react";
 import "./Login.css";
 
 export default function Login() {

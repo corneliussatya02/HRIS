@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, Eye, EyeOff } from "lucide-react";
+import { Camera, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { ROLE_LABELS } from "../utils/rbac";
 import {
   ambilProfilSaya,
+  ambilFotoProfil,
   ubahFotoProfil,
   ubahKataSandi,
   ubahProfilSaya,
+  ubahUsername,
 } from "../utils/profileApi";
 import "./Profile.css";
 
@@ -30,8 +32,18 @@ function getInisial(nama) {
   ).toUpperCase();
 }
 
+function sanitasiNoWa(nilai) {
+  return String(nilai ?? "").replace(/[^0-9+\-()\s]/g, "");
+}
+
+function isValidGmail(email) {
+  return /^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(String(email ?? "").trim());
+}
+
 export default function Profil() {
   const fileInputRef = useRef(null);
+  const fotoServerUrlRef = useRef(null);
+  const fotoPreviewUrlRef = useRef(null);
   const { currentUser, updateCurrentUser } = useAuth() || {};
 
   const roleLabel =
@@ -47,21 +59,23 @@ export default function Profil() {
     jabatan: currentUser?.jabatan || roleLabel,
     unitKerja: currentUser?.unitKerja || "",
     nik: nikAkun,
-    fotoUrl: currentUser?.fotoUrl || null,
+    fotoUrl: null,
   });
 
   const [readOnlyInfo, setReadOnlyInfo] = useState({
     namaLengkap: namaAkun,
-    username: usernameAkun,
-    tanggalLahir: "",
-    jenisKelamin: "",
   });
 
+  const [usernameAwal, setUsernameAwal] = useState(usernameAkun);
+
   const [formData, setFormData] = useState({
+    username: "",
     email: "",
     noTelepon: "",
     alamatDomisili: "",
   });
+
+  const [pendingFotoFile, setPendingFotoFile] = useState(null);
 
   const [passwordForm, setPasswordForm] = useState({
     sandiSaatIni: "",
@@ -78,6 +92,41 @@ export default function Profil() {
   const [loading, setLoading] = useState(false);
   const [pesanStatus, setPesanStatus] = useState({ tipe: "", teks: "" });
 
+  const revokeUrlAman = (url) => {
+    if (url && url.startsWith("blob:")) {
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const setFotoServer = (nextUrl) => {
+    if (fotoServerUrlRef.current && fotoServerUrlRef.current !== nextUrl) {
+      revokeUrlAman(fotoServerUrlRef.current);
+    }
+    fotoServerUrlRef.current =
+      nextUrl && nextUrl.startsWith("blob:") ? nextUrl : null;
+    if (!fotoPreviewUrlRef.current) {
+      setHeaderInfo((prev) => ({ ...prev, fotoUrl: nextUrl || null }));
+    }
+  };
+
+  const setFotoPreview = (nextPreviewUrl) => {
+    if (
+      fotoPreviewUrlRef.current &&
+      fotoPreviewUrlRef.current !== nextPreviewUrl
+    ) {
+      revokeUrlAman(fotoPreviewUrlRef.current);
+    }
+    fotoPreviewUrlRef.current =
+      nextPreviewUrl && nextPreviewUrl.startsWith("blob:")
+        ? nextPreviewUrl
+        : null;
+
+    setHeaderInfo((prev) => ({
+      ...prev,
+      fotoUrl: nextPreviewUrl || fotoServerUrlRef.current || null,
+    }));
+  };
+
   useEffect(() => {
     const namaAktif = currentUser?.nama || currentUser?.username || "Pengguna";
     const roleAktif =
@@ -91,23 +140,21 @@ export default function Profil() {
       statusKepegawaian:
         currentUser?.statusKepegawaian || prev.statusKepegawaian,
       nik: currentUser?.nik || prev.nik,
-      fotoUrl: currentUser?.fotoUrl || prev.fotoUrl,
     }));
 
     setReadOnlyInfo((prev) => ({
       ...prev,
       namaLengkap: namaAktif,
-      username: currentUser?.username || prev.username,
     }));
   }, [currentUser]);
 
   useEffect(() => {
     let isMounted = true;
 
-    const muatProfil = async () => {
+    const muatProfilDanFoto = async () => {
       try {
-        const res = await ambilProfilSaya();
-        const data = res?.payload ?? res?.data ?? res;
+        const profil = await ambilProfilSaya();
+        const data = profil?.payload ?? profil?.data ?? profil;
         if (!isMounted || !data || typeof data !== "object") return;
 
         const namaResmi = data.namaLengkap || data.nama || namaAkun;
@@ -121,35 +168,62 @@ export default function Profil() {
           jabatan: data.jabatan || prev.jabatan,
           unitKerja: data.unitKerja || data.unit || prev.unitKerja,
           nik: nikResmi,
-          fotoUrl: data.fotoUrl || prev.fotoUrl,
         }));
 
         setReadOnlyInfo((prev) => ({
           ...prev,
           namaLengkap: namaResmi,
-          username: usernameResmi,
-          tanggalLahir: data.tanggalLahir || "",
-          jenisKelamin: data.jenisKelamin || "",
         }));
 
+        setUsernameAwal(usernameResmi || "");
+
         setFormData({
+          username: usernameResmi || "",
           email: data.email || "",
-          noTelepon: data.noTelepon || data.noHp || "",
-          alamatDomisili: data.alamatDomisili || data.alamat || "",
+          noTelepon: sanitasiNoWa(data.noTelepon || data.noHp || ""),
+          alamatDomisili: String(
+            data.alamatDomisili || data.alamat || "",
+          ).slice(0, 255),
         });
+
+        if (data.adaFoto) {
+          const objectUrl = await ambilFotoProfil();
+          if (!isMounted) {
+            revokeUrlAman(objectUrl);
+            return;
+          }
+          setFotoServer(objectUrl);
+          updateCurrentUser?.({ fotoUrl: objectUrl });
+        } else {
+          setFotoServer(null);
+        }
       } catch {}
     };
 
-    muatProfil();
+    if (currentUser) {
+      muatProfilDanFoto();
+    }
 
     return () => {
       isMounted = false;
+      revokeUrlAman(fotoPreviewUrlRef.current);
+      revokeUrlAman(fotoServerUrlRef.current);
+      fotoPreviewUrlRef.current = null;
+      fotoServerUrlRef.current = null;
     };
-  }, [namaAkun, usernameAkun, nikAkun]);
+  }, [currentUser?.id, namaAkun, usernameAkun, nikAkun]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    let nilaiBersih = value;
+
+    if (name === "noTelepon") {
+      nilaiBersih = sanitasiNoWa(value);
+    } else if (name === "alamatDomisili") {
+      nilaiBersih = value.slice(0, 255);
+    }
+
+    setFormData((prev) => ({ ...prev, [name]: nilaiBersih }));
   };
 
   const handlePasswordChange = (e) => {
@@ -161,35 +235,22 @@ export default function Profil() {
     setShowPassword((prev) => ({ ...prev, [field]: !prev[field] }));
   };
 
-  const handlePilihFoto = async (e) => {
+  const handlePilihFoto = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    setPesanStatus({ tipe: "", teks: "" });
     const previewUrl = URL.createObjectURL(file);
-    setHeaderInfo((prev) => ({ ...prev, fotoUrl: previewUrl }));
-    updateCurrentUser?.({ fotoUrl: previewUrl });
-
-    try {
-      const res = await ubahFotoProfil(file);
-      const fotoServer = res?.payload?.fotoUrl || res?.fotoUrl || previewUrl;
-      setHeaderInfo((prev) => ({ ...prev, fotoUrl: fotoServer }));
-      updateCurrentUser?.({ fotoUrl: fotoServer });
-      setPesanStatus({
-        tipe: "sukses",
-        teks: "Foto profil berhasil diperbarui.",
-      });
-    } catch (err) {
-      setPesanStatus({
-        tipe: "error",
-        teks:
-          err?.response?.data?.message ||
-          "Gagal mengunggah foto profil ke server.",
-      });
-    }
+    setPendingFotoFile(file);
+    setFotoPreview(previewUrl);
+    e.target.value = "";
   };
 
   const handleBatal = () => {
+    setPendingFotoFile(null);
+    setFotoPreview(null);
     setFormData({
+      username: usernameAwal || "",
       email: "",
       noTelepon: "",
       alamatDomisili: "",
@@ -205,6 +266,42 @@ export default function Profil() {
   const handleSimpan = async (e) => {
     e.preventDefault();
     setPesanStatus({ tipe: "", teks: "" });
+
+    const emailTrim = String(formData.email ?? "").trim();
+    if (emailTrim && !isValidGmail(emailTrim)) {
+      return setPesanStatus({
+        tipe: "error",
+        teks: "Email harus menggunakan alamat @gmail.com yang valid.",
+      });
+    }
+
+    const alamatTrim = String(formData.alamatDomisili ?? "").trim();
+    if (alamatTrim.length > 255) {
+      return setPesanStatus({
+        tipe: "error",
+        teks: "Alamat domisili maksimal 255 karakter.",
+      });
+    }
+
+    const { username: usernameInput, ...sisaProfil } = formData;
+    const usernameTrim = String(usernameInput ?? "").trim();
+    const inginUbahUsername =
+      usernameTrim !== "" && usernameTrim !== String(usernameAwal ?? "").trim();
+
+    if (inginUbahUsername) {
+      if (usernameTrim.length < 3) {
+        return setPesanStatus({
+          tipe: "error",
+          teks: "Username minimal 3 karakter.",
+        });
+      }
+      if (!passwordForm.sandiSaatIni) {
+        return setPesanStatus({
+          tipe: "error",
+          teks: "Masukkan kata sandi saat ini untuk mengubah username.",
+        });
+      }
+    }
 
     const inginUbahSandi =
       passwordForm.sandiSaatIni ||
@@ -232,18 +329,46 @@ export default function Profil() {
       }
     }
 
+    const payloadProfil = Object.fromEntries(
+      Object.entries(sisaProfil).filter(
+        ([, val]) => String(val ?? "").trim() !== "",
+      ),
+    );
+
     setLoading(true);
     try {
-      await ubahProfilSaya(formData);
+      if (pendingFotoFile) {
+        await ubahFotoProfil(pendingFotoFile);
+        const fotoTerbaruUrl = await ambilFotoProfil();
+        setPendingFotoFile(null);
+        setFotoPreview(null);
+        setFotoServer(fotoTerbaruUrl);
+        updateCurrentUser?.({ fotoUrl: fotoTerbaruUrl });
+      }
+
+      if (Object.keys(payloadProfil).length > 0) {
+        await ubahProfilSaya(payloadProfil);
+      }
+
+      if (inginUbahUsername) {
+        await ubahUsername({
+          usernameBaru: usernameTrim,
+          password: passwordForm.sandiSaatIni,
+        });
+        setUsernameAwal(usernameTrim);
+      }
+
       if (inginUbahSandi) {
         await ubahKataSandi({
-          oldPassword: passwordForm.sandiSaatIni,
-          newPassword: passwordForm.sandiBaru,
+          passwordLama: passwordForm.sandiSaatIni,
+          passwordBaru: passwordForm.sandiBaru,
+          konfirmasiPassword: passwordForm.konfirmasiSandiBaru,
         });
       }
 
       updateCurrentUser?.({
-        email: formData.email || currentUser?.email,
+        ...(inginUbahUsername ? { username: usernameTrim } : {}),
+        ...(payloadProfil.email ? { email: payloadProfil.email } : {}),
       });
 
       setPasswordForm({
@@ -256,10 +381,15 @@ export default function Profil() {
         teks: "Perubahan profil berhasil disimpan.",
       });
     } catch (err) {
+      console.error("Detail error simpan profil:", err?.response || err);
+      const dataErr = err?.response?.data;
+      const detailErr = Array.isArray(dataErr?.errorMessage)
+        ? dataErr.errorMessage.join(", ")
+        : "";
       setPesanStatus({
         tipe: "error",
         teks:
-          err?.response?.data?.message || "Gagal menyimpan perubahan profil.",
+          detailErr || dataErr?.message || "Gagal menyimpan perubahan profil.",
       });
     } finally {
       setLoading(false);
@@ -334,7 +464,7 @@ export default function Profil() {
         <hr className="profil-divider" />
 
         <div className="profil-form-section">
-          <h3 className="profil-section-heading"> Data Pribadi</h3>
+          <h3 className="profil-section-heading">Data Pribadi</h3>
 
           <div className="profil-grid-2">
             <div className="profil-field">
@@ -352,32 +482,12 @@ export default function Profil() {
               <label>USERNAME</label>
               <input
                 type="text"
-                value={readOnlyInfo.username}
-                placeholder="Username / NIK"
-                disabled
-                className="input-readonly input-mono"
-              />
-            </div>
-
-            <div className="profil-field">
-              <label>TANGGAL LAHIR</label>
-              <input
-                type="text"
-                value={readOnlyInfo.tanggalLahir}
-                placeholder="Masukkan tanggal lahir"
-                disabled
-                className="input-readonly"
-              />
-            </div>
-
-            <div className="profil-field">
-              <label>JENIS KELAMIN</label>
-              <input
-                type="text"
-                value={readOnlyInfo.jenisKelamin}
-                placeholder="Masukkan jenis kelamin"
-                disabled
-                className="input-readonly"
+                name="username"
+                value={formData.username}
+                placeholder="Masukkan username (min. 3 karakter)"
+                minLength={3}
+                onChange={handleInputChange}
+                className="input-editable input-mono"
               />
             </div>
 
@@ -387,7 +497,7 @@ export default function Profil() {
                 type="email"
                 name="email"
                 value={formData.email}
-                placeholder="nama@pantirapih.or.id"
+                placeholder="nama@gmail.com"
                 onChange={handleInputChange}
                 className="input-editable"
               />
@@ -412,7 +522,8 @@ export default function Profil() {
               type="text"
               name="alamatDomisili"
               value={formData.alamatDomisili}
-              placeholder="Masukkan alamat domisili lengkap"
+              placeholder="Masukkan alamat domisili terbaru (maks. 255 karakter)"
+              maxLength={255}
               onChange={handleInputChange}
               className="input-editable"
             />
@@ -440,7 +551,7 @@ export default function Profil() {
                   type="button"
                   className="btn-eye-toggle"
                   onClick={() => toggleVisibility("saatIni")}
-                  aria-label="Toggle sandi saat ini"
+                  aria-label="Sandi saat ini"
                 >
                   {showPassword.saatIni ? (
                     <EyeOff size={16} />
